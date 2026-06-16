@@ -1,0 +1,18 @@
+*.iml
+.gradle
+.idea/
+build/
+*.apk
+*.aar
+.DS_Store
+local.properties
+
+# Additional common Android ignores
+captures/
+.externalNativeBuild/
+.cxx/
+cmake-build-*/
+.navigation/
+*.jks
+*.keystore
+google-services.json
