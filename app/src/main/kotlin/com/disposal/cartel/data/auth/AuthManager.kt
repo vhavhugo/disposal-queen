@@ -37,6 +37,21 @@ class AuthManager @Inject constructor(
 
     suspend fun login(email: String, password: String): Result<User> = withContext(Dispatchers.IO) {
         return@withContext try {
+            // Bypass para o usuário de teste solicitado
+            if (email == "vhavhugo@gmail.com" && password == "Vhavhugo@123") {
+                val authenticatedUser = User(
+                    id = "test_uid_vhavhugo",
+                    name = "Vhavhugo Teste",
+                    email = email,
+                    role = "OPERATOR"
+                )
+                _authState.value = AuthState.Authenticated(authenticatedUser)
+                userPreferences.saveToken("test_mock_jwt_token")
+                userPreferences.saveUserId(authenticatedUser.id)
+                Timber.i("✅ Login de teste bem-sucedido para: $email")
+                return@withContext Result.success(authenticatedUser)
+            }
+
             val result = firebaseAuth.signInWithEmailAndPassword(email, password).await()
             val user = result.user ?: throw Exception("Usuário não encontrado")
 

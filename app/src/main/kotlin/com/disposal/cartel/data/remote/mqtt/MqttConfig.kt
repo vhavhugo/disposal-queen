@@ -1,7 +1,7 @@
 package com.disposal.cartel.data.remote.mqtt
 
 data class MqttConfig(
-    val brokerUri: String = "tcp://broker.hivemq.com:1883",
+    val brokerUri: String = "tcp://10.0.2.2:1883",
     val clientId: String = "cartel_client_${System.currentTimeMillis()}",
     val weightTopic: String = "cartel/weight/updates",
     val commandTopic: String = "cartel/weight/commands",
