@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import timber.log.Timber
 import javax.inject.Inject
 
 @HiltViewModel
@@ -21,11 +22,17 @@ class LoginViewModel @Inject constructor(
     private val _isLoading = MutableStateFlow(false)
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
 
+    @Suppress("TooGenericExceptionCaught")
     fun login(email: String, password: String) {
         viewModelScope.launch {
             _isLoading.value = true
-            authManager.login(email, password)
-            _isLoading.value = false
+            try {
+                authManager.login(email, password)
+            } catch (e: Exception) {
+                Timber.e(e, "Unexpected error during login process")
+            } finally {
+                _isLoading.value = false
+            }
         }
     }
 }

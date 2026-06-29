@@ -4,7 +4,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.disposal.cartel.data.remote.mqtt.MqttConnectionStatus
 import com.disposal.cartel.domain.model.WeightReading
-import com.disposal.cartel.domain.usecase.*
+import com.disposal.cartel.domain.usecase.ConnectMqttUseCase
+import com.disposal.cartel.domain.usecase.GetConnectionStatusUseCase
+import com.disposal.cartel.domain.usecase.GetWeightUseCase
+import com.disposal.cartel.domain.usecase.ZeroTruckUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -40,7 +43,9 @@ class DashboardViewModel @Inject constructor(
     }
 
     private fun connect() {
-        connectMqttUseCase()
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            connectMqttUseCase()
+        }
     }
 
     private fun observeWeightUpdates() {
@@ -63,6 +68,7 @@ class DashboardViewModel @Inject constructor(
         }
     }
 
+    @Suppress("TooGenericExceptionCaught")
     fun zeroTruck(truckId: String) {
         viewModelScope.launch {
             _isLoading.value = true

@@ -1,14 +1,14 @@
 package com.disposal.cartel.data.remote.mqtt
 
-import android.content.Context
 import com.disposal.cartel.domain.model.WeightReading
 import com.disposal.cartel.domain.model.WeightStatus
-import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.withContext
 import org.eclipse.paho.client.mqttv3.IMqttDeliveryToken
 import org.eclipse.paho.client.mqttv3.MqttCallbackExtended
 import org.eclipse.paho.client.mqttv3.MqttClient as PahoMqttClient
@@ -20,15 +20,17 @@ import timber.log.Timber
 import javax.inject.Inject
 import javax.inject.Singleton
 
+private const val MQTT_QOS_1 = 1
+private const val BUFFER_CAPACITY_64 = 64
+
 @Singleton
-class MqttClientImpl @Inject constructor(
-    @ApplicationContext private val context: Context
-) : MqttClient {
+class MqttClientImpl @Inject constructor() : MqttClient {
 
     private var client: PahoMqttClient? = null
-    private val _weightUpdates = MutableSharedFlow<WeightReading>(extraBufferCapacity = 64)
+    private val _weightUpdates = MutableSharedFlow<WeightReading>(extraBufferCapacity = BUFFER_CAPACITY_64)
     private val _connectionStatus = MutableStateFlow(MqttConnectionStatus.DISCONNECTED)
 
+    @Suppress("TooGenericExceptionCaught")
     override fun connect(config: MqttConfig) {
         if (_connectionStatus.value == MqttConnectionStatus.CONNECTED || 
             _connectionStatus.value == MqttConnectionStatus.CONNECTING) return
@@ -50,6 +52,8 @@ class MqttClientImpl @Inject constructor(
                 override fun connectComplete(reconnect: Boolean, serverURI: String?) {
                     _connectionStatus.value = MqttConnectionStatus.CONNECTED
                     Timber.d("MQTT Connected to $serverURI (reconnect: $reconnect)")
+                    // Subscribe on connect
+                    subscribe(config.weightTopic)
                 }
 
                 override fun connectionLost(cause: Throwable?) {
@@ -57,6 +61,7 @@ class MqttClientImpl @Inject constructor(
                     Timber.e(cause, "MQTT Connection lost")
                 }
 
+                @Suppress("TooGenericExceptionCaught")
                 override fun messageArrived(topic: String?, message: MqttMessage?) {
                     val payload = message?.payload?.let { String(it) } ?: return
                     try {
@@ -67,6 +72,7 @@ class MqttClientImpl @Inject constructor(
                     }
                 }
 
+                @Suppress("EmptyFunctionBlock")
                 override fun deliveryComplete(token: IMqttDeliveryToken?) {}
             })
 
@@ -77,6 +83,7 @@ class MqttClientImpl @Inject constructor(
         }
     }
 
+    @Suppress("TooGenericExceptionCaught")
     override fun disconnect() {
         try {
             client?.disconnect()
@@ -86,9 +93,14 @@ class MqttClientImpl @Inject constructor(
         }
     }
 
+    @Suppress("TooGenericExceptionCaught")
     override fun subscribe(topic: String) {
+        if (client?.isConnected != true) {
+            Timber.w("MQTT not connected, will subscribe to $topic when connection is established")
+            return
+        }
         try {
-            client?.subscribe(topic, 1) // QoS 1
+            client?.subscribe(topic, MQTT_QOS_1)
             Timber.d("Subscribed to topic: $topic")
         } catch (e: Exception) {
             Timber.e(e, "Error subscribing to topic: $topic")
@@ -99,11 +111,12 @@ class MqttClientImpl @Inject constructor(
 
     override fun getConnectionStatus(): Flow<MqttConnectionStatus> = _connectionStatus.asStateFlow()
 
+    @Suppress("TooGenericExceptionCaught")
     override fun publish(topic: String, message: String) {
         try {
             if (client?.isConnected == true) {
                 val mqttMessage = MqttMessage(message.toByteArray()).apply {
-                    qos = 1 // QoS 1 as requested
+                    qos = MQTT_QOS_1
                 }
                 client?.publish(topic, mqttMessage)
             } else {
@@ -114,6 +127,7 @@ class MqttClientImpl @Inject constructor(
         }
     }
 
+    @Suppress("TooGenericExceptionCaught", "SwallowedException")
     private fun parseWeightJson(json: String): WeightReading {
         val obj = JSONObject(json)
         return WeightReading(

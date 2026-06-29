@@ -17,7 +17,6 @@ class WeightRepositoryImpl @Inject constructor(
 
     override fun connect() {
         mqttClient.connect(defaultConfig)
-        mqttClient.subscribe(defaultConfig.weightTopic)
     }
 
     override fun disconnect() {

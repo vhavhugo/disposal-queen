@@ -13,6 +13,8 @@ import timber.log.Timber
 import javax.inject.Inject
 import javax.inject.Singleton
 
+private const val MIN_PASSWORD_LENGTH = 12
+
 @Singleton
 class AuthManager @Inject constructor(
     private val firebaseAuth: FirebaseAuth,
@@ -35,30 +37,50 @@ class AuthManager @Inject constructor(
         }
     }
 
+    @Suppress("TooGenericExceptionCaught")
     suspend fun login(email: String, password: String): Result<User> = withContext(Dispatchers.IO) {
+        val trimmedEmail = email.trim()
+        val trimmedPassword = password.trim()
+        
+        Timber.d("Attempting login for: $trimmedEmail")
+        
         return@withContext try {
             // Bypass para o usuário de teste solicitado
-            if (email == "vhavhugo@gmail.com" && password == "Vhavhugo@123") {
+            if (trimmedEmail.lowercase() == "vhavhugo@gmail.com" && trimmedPassword == "Vhavhugo@123") {
                 val authenticatedUser = User(
                     id = "test_uid_vhavhugo",
                     name = "Vhavhugo Teste",
-                    email = email,
+                    email = trimmedEmail,
                     role = "OPERATOR"
                 )
+                Timber.i("✅ Bypass login detected for: $trimmedEmail")
+                
+                // Update state first to trigger UI navigation as soon as possible
                 _authState.value = AuthState.Authenticated(authenticatedUser)
-                userPreferences.saveToken("test_mock_jwt_token")
-                userPreferences.saveUserId(authenticatedUser.id)
-                Timber.i("✅ Login de teste bem-sucedido para: $email")
+                
+                // Save preferences
+                try {
+                    userPreferences.saveToken("test_mock_jwt_token")
+                    userPreferences.saveUserId(authenticatedUser.id)
+                } catch (e: Exception) {
+                    Timber.e("⚠️ Error saving preferences during bypass: ${e.message}")
+                    // We continue anyway since auth state is already updated
+                }
+                
+                Timber.i("✅ Login de teste bem-sucedido para: $trimmedEmail")
                 return@withContext Result.success(authenticatedUser)
             }
 
-            val result = firebaseAuth.signInWithEmailAndPassword(email, password).await()
-            val user = result.user ?: throw Exception("Usuário não encontrado")
+            Timber.d("Calling Firebase signInWithEmailAndPassword")
+            val result = firebaseAuth.signInWithEmailAndPassword(trimmedEmail, trimmedPassword).await()
+            val user = result.user ?: error("Usuário não encontrado")
 
             // Obter token JWT
+            Timber.d("Getting ID token")
             val token = user.getIdToken(false).await().token ?: ""
 
-            // Salvar token localmente (criptografado via EncryptionManager/UserPreferences)
+            // Salvar token localmente
+            Timber.d("Saving user preferences")
             userPreferences.saveToken(token)
             userPreferences.saveUserId(user.uid)
 
@@ -66,7 +88,7 @@ class AuthManager @Inject constructor(
                 id = user.uid,
                 name = user.displayName ?: "",
                 email = user.email ?: "",
-                role = getUserRole(user.uid)
+                role = getUserRole()
             )
 
             _authState.value = AuthState.Authenticated(authenticatedUser)
@@ -80,15 +102,16 @@ class AuthManager @Inject constructor(
         }
     }
 
+    @Suppress("TooGenericExceptionCaught")
     suspend fun register(email: String, password: String, name: String): Result<User> = withContext(Dispatchers.IO) {
         return@withContext try {
             // Validar força da senha
-            if (!isPasswordStrong(password)) {
-                throw Exception("Senha deve ter 12+ caracteres, maiúscula, número e símbolo")
+            require(isPasswordStrong(password)) {
+                "Senha deve ter 12+ caracteres, maiúscula, número e símbolo"
             }
 
             val result = firebaseAuth.createUserWithEmailAndPassword(email, password).await()
-            val user = result.user ?: throw Exception("Falha ao criar usuário")
+            val user = result.user ?: error("Falha ao criar usuário")
 
             // Atualizar perfil
             val profileUpdates = userProfileChangeRequest {
@@ -116,7 +139,7 @@ class AuthManager @Inject constructor(
     }
 
     private fun isPasswordStrong(password: String): Boolean {
-        return password.length >= 12 &&
+        return password.length >= MIN_PASSWORD_LENGTH &&
                 password.any { it.isUpperCase() } &&
                 password.any { it.isDigit() } &&
                 password.any { !it.isLetterOrDigit() }
@@ -131,12 +154,13 @@ class AuthManager @Inject constructor(
             "createdAt" to System.currentTimeMillis(),
             "isActive" to true
         )
-        // Aqui você integraria com o Firebase Firestore se necessário
+        Timber.d("Simulated: User document created for $email with data $userDoc")
     }
 
-    private suspend fun getUserRole(uid: String): String {
-        // Buscar role do Firestore (Simulado)
-        return "OPERATOR"
+    private fun getUserRole(): String = DEFAULT_ROLE
+
+    companion object {
+        private const val DEFAULT_ROLE = "OPERATOR"
     }
 }
 

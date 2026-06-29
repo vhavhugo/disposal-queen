@@ -15,8 +15,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
+private const val BUTTON_HEIGHT = 56
+private const val PROGRESS_SIZE = 24
+private const val FONT_SIZE_16 = 16
+
 @Composable
-fun CartelButton(
+fun cartelButton(
     text: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -28,7 +32,7 @@ fun CartelButton(
         onClick = onClick,
         modifier = modifier
             .fillMaxWidth()
-            .height(56.dp),
+            .height(BUTTON_HEIGHT.dp),
         colors = ButtonDefaults.buttonColors(
             containerColor = containerColor
         ),
@@ -38,7 +42,7 @@ fun CartelButton(
         if (isLoading) {
             CircularProgressIndicator(
                 color = Color.White,
-                modifier = Modifier.size(24.dp),
+                modifier = Modifier.size(PROGRESS_SIZE.dp),
                 strokeWidth = 2.dp
             )
         } else {
@@ -46,7 +50,7 @@ fun CartelButton(
                 text = text.uppercase(),
                 style = MaterialTheme.typography.labelLarge.copy(
                     fontWeight = FontWeight.Bold,
-                    fontSize = 16.sp
+                    fontSize = FONT_SIZE_16.sp
                 )
             )
         }

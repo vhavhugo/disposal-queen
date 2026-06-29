@@ -6,6 +6,8 @@ import okhttp3.Response
 import timber.log.Timber
 import javax.inject.Inject
 
+private const val CODE_UNAUTHORIZED = 401
+
 class AuthInterceptor @Inject constructor(
     private val encryptionManager: EncryptionManager
 ) : Interceptor {
@@ -24,9 +26,10 @@ class AuthInterceptor @Inject constructor(
             originalRequest
         }
 
+        @Suppress("TooGenericExceptionCaught")
         return try {
             chain.proceed(request).apply {
-                if (code == 401) {
+                if (code == CODE_UNAUTHORIZED) {
                     // Token expirou - Aqui futuramente implementaremos o refresh automático via Firebase
                     Timber.w("⚠️ Token expirado ou não autorizado (401)")
                 }

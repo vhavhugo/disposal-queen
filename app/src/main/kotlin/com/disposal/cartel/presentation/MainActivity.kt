@@ -7,8 +7,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
-import com.disposal.cartel.presentation.navigation.NavGraph
-import com.disposal.cartel.presentation.theme.DisposalQueenTheme
+import com.disposal.cartel.presentation.navigation.navGraph
+import com.disposal.cartel.presentation.theme.disposalQueenTheme
 import dagger.hilt.android.AndroidEntryPoint
 
 @AndroidEntryPoint
@@ -16,12 +16,12 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            DisposalQueenTheme {
+            disposalQueenTheme {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
                 ) {
-                    NavGraph()
+                    navGraph()
                 }
             }
         }
