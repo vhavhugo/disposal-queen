@@ -27,14 +27,17 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.disposal.cartel.data.remote.mqtt.MqttConnectionStatus
 import com.disposal.cartel.domain.model.WeightReading
+import com.disposal.cartel.domain.model.WeightStatus
 import com.disposal.cartel.presentation.components.cartelButton
 import com.disposal.cartel.presentation.components.metricCard
 import com.disposal.cartel.presentation.components.statusCard
 import com.disposal.cartel.presentation.theme.DQTeal
+import com.disposal.cartel.presentation.theme.disposalQueenTheme
 import com.disposal.cartel.presentation.viewmodel.DashboardViewModel
 
 private const val SPACING_8 = 8
@@ -45,7 +48,6 @@ private const val COLOR_CONNECTING = 0xFFFFC107
 private const val COLOR_DISCONNECTED = 0xFFF44336
 private const val COLOR_ERROR = 0xFFD32F2F
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun dashboardScreen(
     viewModel: DashboardViewModel = hiltViewModel(),
@@ -56,17 +58,38 @@ fun dashboardScreen(
     val error by viewModel.error.collectAsState()
     val connectionStatus by viewModel.connectionStatus.collectAsState()
 
+    dashboardScreenContent(
+        weightState = weightState,
+        isLoading = isLoading,
+        error = error,
+        connectionStatus = connectionStatus,
+        onZero = { viewModel.zeroTruck("TRUCK-001") },
+        modifier = modifier
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun dashboardScreenContent(
+    weightState: WeightReading?,
+    isLoading: Boolean,
+    error: String?,
+    connectionStatus: MqttConnectionStatus,
+    onZero: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     Scaffold(
         topBar = {
             dashboardTopBar(connectionStatus)
         },
+        modifier = modifier
     ) { paddingValues ->
         dashboardContent(
             weightState = weightState,
             isLoading = isLoading,
             error = error,
-            onZero = { viewModel.zeroTruck("TRUCK-001") },
-            modifier = modifier.padding(paddingValues),
+            onZero = onZero,
+            modifier = Modifier.padding(paddingValues),
         )
     }
 }
@@ -103,7 +126,7 @@ private fun dashboardContent(
                 .verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(SPACING_16.dp),
     ) {
-        statusCard(status = weightState?.status ?: com.disposal.cartel.domain.model.WeightStatus.OFFLINE)
+        statusCard(status = weightState?.status ?: WeightStatus.OFFLINE)
 
         weightMetrics(weightState)
 
@@ -188,6 +211,31 @@ fun connectionBadge(status: MqttConnectionStatus) {
             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
             color = if (status == MqttConnectionStatus.CONNECTED) Color.White else color,
             style = MaterialTheme.typography.labelSmall,
+        )
+    }
+}
+
+private val sampleWeightReading = WeightReading(
+    id = "1",
+    truckId = "TRUCK-001",
+    lastLoad = 12500.0,
+    netWeight = 8500.0,
+    grossWeight = 21000.0,
+    tare = 12500.0,
+    timestamp = System.currentTimeMillis(),
+    status = WeightStatus.STABLE
+)
+
+@Preview(showBackground = true)
+@Composable
+private fun dashboardScreenPreview() {
+    disposalQueenTheme {
+        dashboardScreenContent(
+            weightState = sampleWeightReading,
+            isLoading = false,
+            error = null,
+            connectionStatus = MqttConnectionStatus.CONNECTED,
+            onZero = {}
         )
     }
 }
