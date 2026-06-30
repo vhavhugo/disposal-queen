@@ -44,8 +44,8 @@ import com.disposal.cartel.data.auth.AuthState
 import com.disposal.cartel.presentation.theme.DQTeal
 import com.disposal.cartel.presentation.viewmodel.LoginViewModel
 
-private const val LOGO_SIZE = 80
-private const val LOGO_BAR_HEIGHT = 60
+private const val LOGO_SIZE = 240
+private const val LOGO_BAR_HEIGHT = 220
 private const val SPACING_4 = 4
 private const val SPACING_8 = 8
 private const val SPACING_12 = 12
@@ -60,24 +60,25 @@ private const val LETTER_SPACING_2 = 2
 @Composable
 fun loginScreen(
     viewModel: LoginViewModel = hiltViewModel(),
-    onLoginSuccess: () -> Unit = {}
+    onLoginSuccess: () -> Unit = {},
 ) {
     val authState by viewModel.authState.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
 
     Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .padding(SPACING_24.dp),
+        modifier =
+            Modifier
+                .fillMaxSize()
+                // .background(MaterialTheme.colorScheme.background)
+                .padding(SPACING_12.dp),
         verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         loginLogo()
-        
+
         loginForm(
             isLoading = isLoading,
-            onLogin = { email, password -> viewModel.login(email, password) }
+            onLogin = { email, password -> viewModel.login(email, password) },
         )
 
         if (authState is AuthState.Error) {
@@ -97,56 +98,59 @@ private fun loginLogo() {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Image(
-                painter = painterResource(id = R.drawable.ic_dq_logo),
+                painter = painterResource(id = R.drawable.logo),
                 contentDescription = "DQ Logo",
-                modifier = Modifier.size(LOGO_SIZE.dp)
-            )
-            Spacer(modifier = Modifier.width(SPACING_16.dp))
-            Box(
-                modifier = Modifier
-                    .width(SPACING_4.dp)
-                    .height(LOGO_BAR_HEIGHT.dp)
-                    .background(DQTeal)
-            )
-        }
-        
-        Row(modifier = Modifier.padding(top = SPACING_8.dp, bottom = SPACING_48.dp)) {
-            Text(
-                "DISPOSAL",
-                style = MaterialTheme.typography.titleLarge.copy(
-                    fontWeight = FontWeight.ExtraBold,
-                    letterSpacing = LETTER_SPACING_2.sp,
-                    color = MaterialTheme.colorScheme.onBackground
-                )
+                modifier = Modifier.size(LOGO_SIZE.dp),
             )
             Spacer(modifier = Modifier.width(SPACING_4.dp))
-            Text(
-                "QUEEN",
-                style = MaterialTheme.typography.titleLarge.copy(
-                    fontWeight = FontWeight.ExtraBold,
-                    letterSpacing = LETTER_SPACING_2.sp,
-                    color = DQTeal
-                )
+            Box(
+                modifier =
+                    Modifier
+                        .width(SPACING_4.dp)
+                        .height(LOGO_BAR_HEIGHT.dp),
+                // .background(DQTeal),
             )
         }
+
+//        Row(modifier = Modifier.padding(top = SPACING_8.dp, bottom = SPACING_48.dp)) {
+//            Text(
+//                "DISPOSAL",
+//                style =
+//                    MaterialTheme.typography.titleLarge.copy(
+//                        fontWeight = FontWeight.ExtraBold,
+//                        letterSpacing = LETTER_SPACING_2.sp,
+//                        color = MaterialTheme.colorScheme.onBackground,
+//                    ),
+//            )
+//            Spacer(modifier = Modifier.width(SPACING_4.dp))
+//            Text(
+//                "QUEEN",
+//                style =
+//                    MaterialTheme.typography.titleLarge.copy(
+//                        fontWeight = FontWeight.ExtraBold,
+//                        letterSpacing = LETTER_SPACING_2.sp,
+//                        color = DQTeal,
+//                    ),
+//            )
+//        }
     }
 }
 
 @Composable
 private fun loginForm(
     isLoading: Boolean,
-    onLogin: (String, String) -> Unit
+    onLogin: (String, String) -> Unit,
 ) {
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
 
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(SPACING_16.dp),
+        shape = RoundedCornerShape(SPACING_12.dp),
         tonalElevation = 2.dp,
-        color = MaterialTheme.colorScheme.surface
+        color = MaterialTheme.colorScheme.surface,
     ) {
-        Column(modifier = Modifier.padding(SPACING_24.dp)) {
+        Column(modifier = Modifier.padding(SPACING_12.dp)) {
             loginHeader()
 
             OutlinedTextField(
@@ -156,7 +160,7 @@ private fun loginForm(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(SPACING_12.dp),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
-                singleLine = true
+                singleLine = true,
             )
 
             Spacer(modifier = Modifier.height(SPACING_16.dp))
@@ -169,7 +173,7 @@ private fun loginForm(
                 shape = RoundedCornerShape(SPACING_12.dp),
                 visualTransformation = PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                singleLine = true
+                singleLine = true,
             )
 
             Spacer(modifier = Modifier.height(SPACING_24.dp))
@@ -177,7 +181,7 @@ private fun loginForm(
             loginButton(
                 isLoading = isLoading,
                 onClick = { onLogin(email, password) },
-                enabled = email.isNotEmpty() && password.isNotEmpty()
+                enabled = email.isNotEmpty() && password.isNotEmpty(),
             )
         }
     }
@@ -188,13 +192,13 @@ private fun loginHeader() {
     Text(
         "Bem-vindo de volta",
         style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
-        modifier = Modifier.padding(bottom = SPACING_8.dp)
+        modifier = Modifier.padding(bottom = SPACING_8.dp),
     )
     Text(
         "Faça login para continuar",
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
-        modifier = Modifier.padding(bottom = SPACING_24.dp)
+        modifier = Modifier.padding(bottom = SPACING_24.dp),
     )
 }
 
@@ -202,25 +206,27 @@ private fun loginHeader() {
 private fun loginButton(
     isLoading: Boolean,
     onClick: () -> Unit,
-    enabled: Boolean
+    enabled: Boolean,
 ) {
     Button(
         onClick = onClick,
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(BUTTON_HEIGHT.dp),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .height(BUTTON_HEIGHT.dp),
         shape = RoundedCornerShape(SPACING_12.dp),
-        colors = ButtonDefaults.buttonColors(
-            containerColor = DQTeal,
-            contentColor = Color.White
-        ),
-        enabled = !isLoading && enabled
+        colors =
+            ButtonDefaults.buttonColors(
+                containerColor = DQTeal,
+                contentColor = Color.White,
+            ),
+        enabled = !isLoading && enabled,
     ) {
         if (isLoading) {
             CircularProgressIndicator(
                 modifier = Modifier.size(PROGRESS_SIZE.dp),
                 color = Color.White,
-                strokeWidth = 3.dp
+                strokeWidth = 3.dp,
             )
         } else {
             Text("ENTRAR", fontWeight = FontWeight.Bold, letterSpacing = LETTER_SPACING_1.sp)
@@ -234,6 +240,6 @@ private fun errorMessage(message: String) {
         text = message,
         color = MaterialTheme.colorScheme.error,
         modifier = Modifier.padding(top = SPACING_16.dp),
-        style = MaterialTheme.typography.bodyMedium
+        style = MaterialTheme.typography.bodyMedium,
     )
 }
