@@ -35,3 +35,43 @@ Armazenamento de Dados Local: O projeto está preparado para guardar dados local
 Operações Assíncronas: Utiliza Coroutines do Kotlin para lidar com tarefas em segundo plano (como chamadas de rede ou à base de dados) sem bloquear a interface de utilizador.
 
 Em resumo, é um esqueleto de aplicação Android robusto, desenhado com uma arquitetura limpa, e que parece destinado a ser um painel de controlo (Dashboard/Histórico) para monitorizar dispositivos em tempo real através do protocolo MQTT.
+
+Por que o MQTT foi escolhido (e é muito adequado)
+Ao analisar os ficheiros, vemos que a aplicação utiliza o MqttClientImpl para interagir com dispositivos, provavelmente balanças inteligentes ou sensores de peso (WeightReading).
+
+Baixa Latência: O MQTT é excelente para enviar pequenas quantidades de dados (como o peso atualizado) quase instantaneamente.
+
+Eficiência Energética: Sensores de resíduos (IoT) muitas vezes operam com bateria ou conexões instáveis. O MQTT mantém uma ligação aberta e leve, consumindo muito menos energia que uma chamada HTTP tradicional (REST).
+
+Bidirecionalidade: O seu código tem um ZeroTruckUseCase. Isso significa que a aplicação não só lê dados, mas também envia comandos para o hardware. O MQTT faz isso nativamente de forma muito simples.
+
+Existe algum "melhor"?
+Não existe um protocolo "melhor" absoluto, apenas protocolos mais adequados a cenários específicos:
+
+Para o seu caso (IoT de Hardware/Balanças): O MQTT é o padrão de ouro. Mudar para outro protocolo traria mais complexidade sem ganhos reais de performance.
+
+Se precisasse de comunicação de ultra-alta velocidade entre servidores: O gRPC seria superior, pois usa Protocol Buffers para uma serialização muito mais rápida que o JSON que o MQTT costuma transportar. Porém, é um exagero para uma app Android que lê sensores.
+
+Se tivesse problemas graves de instabilidade de rede: O CoAP (mencionado anteriormente) poderia ser mais resiliente, pois funciona sobre UDP (que não exige uma ligação constante), mas é muito mais difícil de implementar e encontrar brokers compatíveis.
+
+Veredito para o disposal-queen
+No contexto deste projeto, não existe uma alternativa superior.
+
+A arquitetura que encontrei no código — utilizando MqttClient injetado via Hilt — está bem estruturada. O MQTT garante que, enquanto o camião ou a balança estiverem online, a sua aplicação terá os dados de peso atualizados sem atrasos significativos, o que é o comportamento esperado para este tipo de software industrial.
+
+Recomendação: Mantenha o MQTT. Se sentir que a aplicação está a falhar, o problema provavelmente não será o protocolo, mas sim a configuração da Qualidade de Serviço (QoS) nas suas mensagens MQTT (garantindo se a mensagem deve ser entregue exatamente uma vez ou apenas enviada sem confirmação).
+
+# DashboardScreen.kt
+Status de Conexão: No topo, a etiqueta "Smart Node Offline" indica que a aplicação não está a conseguir comunicar com o hardware da balança. O indicador "ERROR" no canto superior direito reforça que existe uma falha de comunicação ativa.
+
+Painéis de Leitura:
+
+Peso Bruto: Mostra o peso total sobre a balança. Atualmente está a marcar 0.0 kg.
+
+Tara: Exibe o peso do recipiente ou embalagem que deve ser subtraído do peso bruto. Atualmente em 0.0 kg.
+
+PESO LÍQUIDO ATUAL: É o cálculo automático do peso real da carga, subtraindo a Tara do Peso Bruto. Atualmente em 0.0 kg.
+
+Botão de Ação: O botão "ZERAR BALANÇA" serve para enviar um comando ao sistema para definir o peso atual como zero (função de tara), permitindo que o utilizador inicie uma medição ignorando o peso de um recipiente vazio que esteja sobre a balança.
+
+Resumo: O app está operacional, mas o dispositivo IoT (a balança) está desconectado, o que impede a leitura de qualquer dado de pesagem no momento.
