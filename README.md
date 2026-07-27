@@ -50,7 +50,28 @@ A tela principal do aplicativo fornece um painel de controle completo:
 
 ---
 
-## 🛠️ Implementação do Firmware (ESP32-S3)
+## 🛠️ Guia de Instalação e Configuração (ESP32-S3)
+
+Para o correto funcionamento do Smart Node, é necessário configurar o ambiente MicroPython e instalar as dependências de hardware.
+
+### 1. Instalação de Bibliotecas via `mpremote`
+Utilize o utilitário `mpremote` no terminal para instalar o cliente MQTT oficial e transferir os drivers dos sensores para a memória flash da placa:
+
+```bash
+# Instalação do pacote MQTT oficial
+mpremote mip install umqtt.simple
+
+# Transferência dos drivers de hardware para a raiz do ESP32 (:)
+mpremote cp hx711.py :
+mpremote cp umax6675.py :
+```
+
+### 2. Gerenciamento via Interface Gráfica (Opcional)
+Para desenvolvedores que preferem uma interface visual ao terminal, recomenda-se a utilização da **IDE Thonny** no macOS. Ela simplifica o gerenciamento de arquivos, permitindo salvar os scripts `.py` e as bibliotecas diretamente no dispositivo com facilidade.
+
+---
+
+## 💻 Implementação do Firmware (ESP32-S3)
 
 Abaixo, encontra-se a implementação em MicroPython para o Smart Node, responsável pela coleta e publicação dos dados via broker MQTT.
 
