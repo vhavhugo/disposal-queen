@@ -50,6 +50,75 @@ A tela principal do aplicativo fornece um painel de controle completo:
 
 ---
 
+## 📐 Guia de Montagem de Hardware
+
+Esta seção detalha a pinagem e as conexões físicas entre o **ESP32-S3** e os módulos periféricos.
+
+### Diagrama Esquemático Central
+```text
+=================================================================
+|                       ESP32-S3 BOARD                          |
+=================================================================
+       |                                                 |
+[3.3V] |---+---> VCC (HX711 - Peso)                      |
+       |   +---> VCC (MAX6675 - Temperatura)             |
+       |   +---> VCC (SW-420 - Vibração)                 |
+       |                                                 |
+  [5V] |-------> VCC (ACS712 - Corrente) *               |
+       |                                                 |
+ [GND] |---+---> GND (HX711)                             |
+       |   +---> GND (MAX6675)                           |
+       |   +---> GND (SW-420)                            |
+       |   +---> GND (ACS712)                            |
+       |   +---> GND (Divisor de Tensão do ACS712)       |
+       |                                                 |
+[IO 4] |<------- DOUT (HX711)                            |
+[IO 5] |-------> SCK  (HX711)                            |
+       |                                                 |
+[IO14] |-------> SCK  (MAX6675 - SPI)                    |
+[IO15] |-------> CS   (MAX6675 - SPI)                    |
+[IO12] |<------- SO   (MAX6675 - SPI)                    |
+       |                                                 |
+[IO18] |<------- DO   (SW-420 - Sinal Digital)           |
+       |                                                 |
+[IO34] |<------- OUT  (ACS712) *** VIA DIVISOR TENSÃO ***|
+=================================================================
+```
+
+### Instruções de Montagem Passo a Passo
+
+#### 1. Barramento de Alimentação (Power)
+O ESP32-S3 opera com nível lógico de 3.3V, porém alguns periféricos exigem 5V.
+- Conecte o pino **3V3** do ESP32 à linha positiva da protoboard dedicada aos sensores de baixo consumo.
+- Conecte o pino **5V (ou VIN)** à linha positiva dedicada ao sensor ACS712.
+- Unifique todos os pinos **GND** em um barramento comum de aterramento.
+
+#### 2. Módulo de Pesagem (HX711 + Células de Carga)
+As células de carga de 3 fios (50kg) operam em meia ponte de Wheatstone. Para formar uma ponte completa:
+- Una os fios **brancos** de ambas as células.
+- Una os fios **pretos** de ambas as células.
+- Ligue o fio **vermelho** da Célula 1 ao pino **E+** e o fio **vermelho** da Célula 2 ao pino **E-** do HX711.
+- Os fios brancos e pretos unidos conectam-se em **A+** e **A-**, respectivamente.
+
+#### 3. Módulo de Temperatura (MAX6675)
+Utiliza interface SPI para comunicação digital:
+- Conecte o termopar tipo K (observando a polaridade: Vermelho no **+** e Azul no **-**).
+- Interface SPI: **SCK** -> GPIO 14, **CS** -> GPIO 15, **SO** -> GPIO 12.
+
+#### 4. Sensor de Vibração (SW-420)
+Sensor de saída digital binária:
+- Conecte a saída **DO** ao GPIO 18.
+- **Dica:** Utilize o potenciômetro on-board para ajustar o threshold de sensibilidade.
+
+#### 5. Sensor de Corrente (ACS712) - Alerta de Segurança
+> [!CAUTION]
+> **O ACS712 opera com 5V**, mas sua saída analógica pode queimar o ESP32-S3 (limite de 3.3V).
+- Alimente o sensor com **5V**.
+- Utilize obrigatoriamente um **divisor de tensão** (ex: 2kΩ e 3.3kΩ) entre o pino **OUT** do sensor e o **GND**.
+- Conecte o ponto central do divisor ao **GPIO 34**.
+
+---
+
 ## 🛠️ Guia de Instalação e Configuração (ESP32-S3)
 
 Para o correto funcionamento do Smart Node, é necessário configurar o ambiente MicroPython e instalar as dependências de hardware.
