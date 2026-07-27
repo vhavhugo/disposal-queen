@@ -229,7 +229,7 @@ private fun loginButton(
                 strokeWidth = 3.dp,
             )
         } else {
-            Text("ENTRAR", fontWeight = FontWeight.Bold, letterSpacing = LETTER_SPACING_1.sp)
+            Text("Vamos lá", fontWeight = FontWeight.Bold, letterSpacing = LETTER_SPACING_1.sp)
         }
     }
 }

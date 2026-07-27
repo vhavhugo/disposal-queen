@@ -11,8 +11,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.ElectricBolt
 import androidx.compose.material.icons.filled.Scale
+import androidx.compose.material.icons.filled.Thermostat
 import androidx.compose.material.icons.filled.Timer
+import androidx.compose.material.icons.filled.Vibration
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CenterAlignedTopAppBar
@@ -31,6 +34,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.disposal.cartel.data.remote.mqtt.MqttConnectionStatus
+import com.disposal.cartel.domain.model.SensorData
 import com.disposal.cartel.domain.model.WeightReading
 import com.disposal.cartel.domain.model.WeightStatus
 import com.disposal.cartel.presentation.components.cartelButton
@@ -39,6 +43,8 @@ import com.disposal.cartel.presentation.components.statusCard
 import com.disposal.cartel.presentation.theme.DQTeal
 import com.disposal.cartel.presentation.theme.disposalQueenTheme
 import com.disposal.cartel.presentation.viewmodel.DashboardViewModel
+
+import java.util.Locale
 
 private const val SPACING_8 = 8
 private const val SPACING_12 = 12
@@ -54,12 +60,14 @@ fun dashboardScreen(
     modifier: Modifier = Modifier,
 ) {
     val weightState by viewModel.weightState.collectAsState()
+    val sensorData by viewModel.sensorData.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
     val error by viewModel.error.collectAsState()
     val connectionStatus by viewModel.connectionStatus.collectAsState()
 
     dashboardScreenContent(
         weightState = weightState,
+        sensorData = sensorData,
         isLoading = isLoading,
         error = error,
         connectionStatus = connectionStatus,
@@ -72,6 +80,7 @@ fun dashboardScreen(
 @Composable
 private fun dashboardScreenContent(
     weightState: WeightReading?,
+    sensorData: SensorData?,
     isLoading: Boolean,
     error: String?,
     connectionStatus: MqttConnectionStatus,
@@ -86,6 +95,7 @@ private fun dashboardScreenContent(
     ) { paddingValues ->
         dashboardContent(
             weightState = weightState,
+            sensorData = sensorData,
             isLoading = isLoading,
             error = error,
             onZero = onZero,
@@ -113,6 +123,7 @@ private fun dashboardTopBar(connectionStatus: MqttConnectionStatus) {
 @Composable
 private fun dashboardContent(
     weightState: WeightReading?,
+    sensorData: SensorData?,
     isLoading: Boolean,
     error: String?,
     onZero: () -> Unit,
@@ -128,11 +139,13 @@ private fun dashboardContent(
     ) {
         statusCard(status = weightState?.status ?: WeightStatus.OFFLINE)
 
-        weightMetrics(weightState)
+        weightMetrics(weightState, sensorData)
+
+        sensorMetrics(sensorData)
 
         metricCard(
             title = "PESO LÍQUIDO ATUAL",
-            value = "${weightState?.netWeight ?: 0.0}",
+            value = String.format(Locale.getDefault(), "%.2f", weightState?.netWeight ?: sensorData?.weight ?: 0.0),
             unit = "kg",
             icon = Icons.Default.Info,
             containerColor = MaterialTheme.colorScheme.secondaryContainer,
@@ -156,11 +169,11 @@ private fun dashboardContent(
 }
 
 @Composable
-private fun weightMetrics(weightState: WeightReading?) {
+private fun weightMetrics(weightState: WeightReading?, sensorData: SensorData?) {
     Row(horizontalArrangement = Arrangement.spacedBy(SPACING_12.dp)) {
         metricCard(
             title = "Peso Bruto",
-            value = "${weightState?.grossWeight ?: 0.0}",
+            value = String.format(Locale.getDefault(), "%.2f", weightState?.grossWeight ?: sensorData?.weight ?: 0.0),
             unit = "kg",
             icon = Icons.Default.Scale,
             containerColor = DQTeal,
@@ -169,11 +182,62 @@ private fun weightMetrics(weightState: WeightReading?) {
         )
         metricCard(
             title = "Tara",
-            value = "${weightState?.tare ?: 0.0}",
+            value = String.format(Locale.getDefault(), "%.2f", weightState?.tare ?: 0.0),
             unit = "kg",
             icon = Icons.Default.Timer,
             modifier = Modifier.weight(1f),
         )
+    }
+}
+
+@Composable
+private fun sensorMetrics(sensorData: SensorData?) {
+    Column(verticalArrangement = Arrangement.spacedBy(SPACING_12.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(SPACING_12.dp)) {
+            metricCard(
+                title = "Temperatura",
+                value = String.format(Locale.getDefault(), "%.1f", sensorData?.temperature ?: 0.0),
+                unit = "°C",
+                icon = Icons.Default.Thermostat,
+                containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                modifier = Modifier.weight(1f),
+            )
+            metricCard(
+                title = "Corrente",
+                value = String.format(Locale.getDefault(), "%.2f", sensorData?.current ?: 0.0),
+                unit = "A",
+                icon = Icons.Default.ElectricBolt,
+                containerColor = if ((sensorData?.current ?: 0.0) > 25.0)
+                    MaterialTheme.colorScheme.errorContainer
+                else
+                    MaterialTheme.colorScheme.primaryContainer,
+                contentColor = if ((sensorData?.current ?: 0.0) > 25.0)
+                    MaterialTheme.colorScheme.onErrorContainer
+                else
+                    MaterialTheme.colorScheme.onPrimaryContainer,
+                modifier = Modifier.weight(1f),
+            )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(SPACING_12.dp)) {
+            metricCard(
+                title = "Vibração",
+                value = if (sensorData?.isVibrating == true) "ALTA" else "BAIXA",
+                unit = "",
+                icon = Icons.Default.Vibration,
+                containerColor = if (sensorData?.isVibrating == true)
+                    MaterialTheme.colorScheme.errorContainer
+                else
+                    MaterialTheme.colorScheme.surfaceVariant,
+                contentColor = if (sensorData?.isVibrating == true)
+                    MaterialTheme.colorScheme.onErrorContainer
+                else
+                    MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f),
+            )
+            // Espaçador para manter o alinhamento se houver número ímpar de cards
+            Spacer(modifier = Modifier.weight(1f))
+        }
     }
 }
 
@@ -226,12 +290,20 @@ private val sampleWeightReading = WeightReading(
     status = WeightStatus.STABLE
 )
 
+private val sampleSensorData = SensorData(
+    weight = 21000.0,
+    temperature = 25.5,
+    current = 12.4,
+    isVibrating = false
+)
+
 @Preview(showBackground = true)
 @Composable
 private fun dashboardScreenPreview() {
     disposalQueenTheme {
         dashboardScreenContent(
             weightState = sampleWeightReading,
+            sensorData = sampleSensorData,
             isLoading = false,
             error = null,
             connectionStatus = MqttConnectionStatus.CONNECTED,

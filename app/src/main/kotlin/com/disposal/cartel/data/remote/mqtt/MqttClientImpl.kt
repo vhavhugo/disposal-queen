@@ -1,5 +1,6 @@
 package com.disposal.cartel.data.remote.mqtt
 
+import com.disposal.cartel.domain.model.SensorData
 import com.disposal.cartel.domain.model.WeightReading
 import com.disposal.cartel.domain.model.WeightStatus
 import kotlinx.coroutines.Dispatchers
@@ -28,6 +29,7 @@ class MqttClientImpl @Inject constructor() : MqttClient {
 
     private var client: PahoMqttClient? = null
     private val _weightUpdates = MutableSharedFlow<WeightReading>(extraBufferCapacity = BUFFER_CAPACITY_64)
+    private val _sensorUpdates = MutableSharedFlow<SensorData>(extraBufferCapacity = BUFFER_CAPACITY_64)
     private val _connectionStatus = MutableStateFlow(MqttConnectionStatus.DISCONNECTED)
 
     @Suppress("TooGenericExceptionCaught")
@@ -54,6 +56,7 @@ class MqttClientImpl @Inject constructor() : MqttClient {
                     Timber.d("MQTT Connected to $serverURI (reconnect: $reconnect)")
                     // Subscribe on connect
                     subscribe(config.weightTopic)
+                    subscribe(config.sensorTopic)
                 }
 
                 override fun connectionLost(cause: Throwable?) {
@@ -65,10 +68,18 @@ class MqttClientImpl @Inject constructor() : MqttClient {
                 override fun messageArrived(topic: String?, message: MqttMessage?) {
                     val payload = message?.payload?.let { String(it) } ?: return
                     try {
-                        val weight = parseWeightJson(payload)
-                        _weightUpdates.tryEmit(weight)
+                        when (topic) {
+                            config.weightTopic -> {
+                                val weight = parseWeightJson(payload)
+                                _weightUpdates.tryEmit(weight)
+                            }
+                            config.sensorTopic -> {
+                                val sensorData = parseSensorJson(payload)
+                                _sensorUpdates.tryEmit(sensorData)
+                            }
+                        }
                     } catch (e: Exception) {
-                        Timber.e(e, "Error parsing weight JSON from topic: $topic")
+                        Timber.e(e, "Error parsing JSON from topic: $topic")
                     }
                 }
 
@@ -109,6 +120,8 @@ class MqttClientImpl @Inject constructor() : MqttClient {
 
     override fun getWeightUpdates(): Flow<WeightReading> = _weightUpdates.asSharedFlow()
 
+    override fun getSensorUpdates(): Flow<SensorData> = _sensorUpdates.asSharedFlow()
+
     override fun getConnectionStatus(): Flow<MqttConnectionStatus> = _connectionStatus.asStateFlow()
 
     @Suppress("TooGenericExceptionCaught")
@@ -144,6 +157,18 @@ class MqttClientImpl @Inject constructor() : MqttClient {
                 WeightStatus.STABLE
             },
             isZeroed = obj.optBoolean("isZeroed", false)
+        )
+    }
+
+    @Suppress("TooGenericExceptionCaught")
+    private fun parseSensorJson(json: String): SensorData {
+        val obj = JSONObject(json)
+        return SensorData(
+            weight = obj.optDouble("weight", 0.0),
+            temperature = obj.optDouble("temperature", 0.0),
+            current = obj.optDouble("current", 0.0),
+            isVibrating = obj.optBoolean("isVibrating", false),
+            timestamp = System.currentTimeMillis()
         )
     }
 }

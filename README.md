@@ -1,77 +1,121 @@
-# Disposal Queen
+# Disposal Queen - Sistema de Monitoramento de Pesagem Dinâmica IoT
 
-Software de pesagem dinâmica de caminhões em tempo real.
+O **Disposal Queen** é uma solução avançada de IoT (Internet of Things) projetada para a monitoração e gestão de pesagem dinâmica de caminhões em tempo real. O ecossistema integra hardware dedicado (Smart Nodes baseados em ESP32-S3) e uma aplicação móvel nativa de alta performance para fornecer telemetria precisa e imediata.
 
-## Estrutura do Projeto
-O projeto segue os princípios da Clean Architecture com as seguintes camadas:
-- **Data**: Implementações de repositórios, API (Retrofit), Banco de Dados (Room) e MQTT.
-- **Domain**: Modelos de domínio e Use Cases (Regras de negócio).
-- **Presentation**: UI em Jetpack Compose e ViewModels (Hilt).
+---
 
-## Tecnologias
-- Kotlin + Coroutines + Flow
-- Jetpack Compose
-- Hilt (Dependency Injection)
-- Room (Local Storage)
-- MQTT (Paho Client)
-- Retrofit + OkHttp (Remote API)
-- Timber (Logging)
-- LeakCanary (Memory Leak Detection)
+## 🏗️ Arquitetura do Software
 
-Aqui está uma explicação detalhada da estrutura e das tecnologias utilizadas na aplicação:
+O aplicativo Android foi desenvolvido seguindo os rigorosos princípios da **Clean Architecture**, garantindo manutenibilidade, testabilidade e escalabilidade:
 
-Plataforma e Linguagem: Trata-se de uma aplicação nativa para Android escrita inteiramente na linguagem Kotlin. O identificador da aplicação (Application ID) está definido como com.cartel.app.
+*   **Camada de Apresentação (Presentation):** Implementada com **Jetpack Compose**, utiliza o padrão **MVVM (Model-View-ViewModel)** e **Hilt** para Injeção de Dependências.
+*   **Camada de Domínio (Domain):** Contém a lógica de negócio pura, incluindo Modelos de Domínio e Casos de Uso (*Use Cases*), independente de bibliotecas externas.
+*   **Camada de Dados (Data):** Gerencia a persistência local com **Room**, preferências com **DataStore** e a comunicação em tempo real via **MQTT** e **Retrofit**.
 
-Interface de Utilizador (UI): A interface gráfica é construída utilizando o Jetpack Compose, a biblioteca moderna e declarativa da Google.
+---
 
-Navegação e Ecrãs: O sistema de navegação já está implementado e divide-se em três ecrãs principais: Dashboard (Painel de Controlo), History (Histórico) e Settings (Definições). Atualmente, estes ecrãs estão na sua fase inicial, contendo apenas textos de marcação (placeholders).
+## 🚀 Tecnologias e Frameworks
 
-Arquitetura e Injeção de Dependências: O projeto faz uso do Hilt para a injeção de dependências, o que é comprovado pela presença da anotação @AndroidEntryPoint na MainActivity e pelas dependências no Gradle.
+*   **Linguagem:** Kotlin + Coroutines & Flow para operações assíncronas e reativas.
+*   **UI:** Jetpack Compose (Design declarativo moderno).
+*   **Injeção de Dependência:** Google Hilt.
+*   **Comunicação IoT:** Protocolo MQTT (Paho Client) para baixa latência.
+*   **Backend & Auth:** Firebase Authentication & Firestore integration.
+*   **Log & Diagnóstico:** Timber para logs e LeakCanary para detecção de vazamentos de memória.
 
-Comunicação e IoT (Internet of Things): A aplicação está configurada para realizar pedidos a APIs através das bibliotecas Retrofit e OkHttp. Um detalhe muito importante é a inclusão do cliente MQTT (org.eclipse.paho.client.mqttv3). Isto sugere fortemente que a aplicação irá comunicar em tempo real com dispositivos físicos ou sensores (possivelmente equipamentos de gestão de resíduos, dado o nome "disposal").
+---
 
-Armazenamento de Dados Local: O projeto está preparado para guardar dados localmente no telemóvel, recorrendo ao Room (para bases de dados SQLite) e ao DataStore (para guardar preferências e pequenos dados).
+## 🔌 Integração de Hardware (Smart Node)
 
-Operações Assíncronas: Utiliza Coroutines do Kotlin para lidar com tarefas em segundo plano (como chamadas de rede ou à base de dados) sem bloquear a interface de utilizador.
+O sistema foi projetado para operar com o módulo **ESP32-S3**, atuando como um nó inteligente que processa dados de múltiplos sensores industriais:
 
-Em resumo, é um esqueleto de aplicação Android robusto, desenhado com uma arquitetura limpa, e que parece destinado a ser um painel de controlo (Dashboard/Histórico) para monitorizar dispositivos em tempo real através do protocolo MQTT.
+### Sensores Suportados:
+1.  **Células de Carga (50kg x2):** Amplificadas via módulo **HX711**, fornecendo pesagem bruta, tara e peso líquido.
+2.  **Monitoramento Térmico:** Módulo **MAX6675** com Termopar Tipo K para telemetria de temperatura do equipamento.
+3.  **Gestão de Vibração:** Sensor **SW-420**, utilizado para filtragem de ruído e garantia de estabilidade na pesagem dinâmica.
+4.  **Monitoramento de Corrente:** Sensor **ACS712 (30A)** para proteção e diagnóstico de consumo elétrico do nó.
 
-Por que o MQTT foi escolhido (e é muito adequado)
-Ao analisar os ficheiros, vemos que a aplicação utiliza o MqttClientImpl para interagir com dispositivos, provavelmente balanças inteligentes ou sensores de peso (WeightReading).
+---
 
-Baixa Latência: O MQTT é excelente para enviar pequenas quantidades de dados (como o peso atualizado) quase instantaneamente.
+## 📡 Comunicação e Fluxo de Dados
 
-Eficiência Energética: Sensores de resíduos (IoT) muitas vezes operam com bateria ou conexões instáveis. O MQTT mantém uma ligação aberta e leve, consumindo muito menos energia que uma chamada HTTP tradicional (REST).
+A escolha do protocolo **MQTT** fundamenta-se na necessidade de comunicação bidirecional de ultra-baixa latência e alta eficiência energética, características cruciais para dispositivos IoT em ambientes industriais.
 
-Bidirecionalidade: O seu código tem um ZeroTruckUseCase. Isso significa que a aplicação não só lê dados, mas também envia comandos para o hardware. O MQTT faz isso nativamente de forma muito simples.
+### Dashboard em Tempo Real
+A tela principal do aplicativo fornece um painel de controle completo:
+*   **Status de Conexão:** Monitoramento contínuo da saúde do nó inteligente.
+*   **Métricas de Pesagem:** Visualização de Peso Bruto, Tara e Peso Líquido.
+*   **Telemetria Avançada:** Indicadores de temperatura, corrente elétrica e alertas de vibração excessiva.
+*   **Comandos Remotos:** Funcionalidade de "Zerar Balança" enviada diretamente para o hardware.
 
-Existe algum "melhor"?
-Não existe um protocolo "melhor" absoluto, apenas protocolos mais adequados a cenários específicos:
+---
 
-Para o seu caso (IoT de Hardware/Balanças): O MQTT é o padrão de ouro. Mudar para outro protocolo traria mais complexidade sem ganhos reais de performance.
+## 🛠️ Implementação do Firmware (ESP32-S3)
 
-Se precisasse de comunicação de ultra-alta velocidade entre servidores: O gRPC seria superior, pois usa Protocol Buffers para uma serialização muito mais rápida que o JSON que o MQTT costuma transportar. Porém, é um exagero para uma app Android que lê sensores.
+Abaixo, encontra-se a implementação em MicroPython para o Smart Node, responsável pela coleta e publicação dos dados via broker MQTT.
 
-Se tivesse problemas graves de instabilidade de rede: O CoAP (mencionado anteriormente) poderia ser mais resiliente, pois funciona sobre UDP (que não exige uma ligação constante), mas é muito mais difícil de implementar e encontrar brokers compatíveis.
+```python
+import network
+import time
+import json
+from umqtt.simple import MQTTClient
+from machine import Pin, SPI, ADC
+from hx711 import HX711
+import umax6675
 
-Veredito para o disposal-queen
-No contexto deste projeto, não existe uma alternativa superior.
+# --- Configurações de Rede e Broker ---
+SSID = "SUA_REDE_WIFI"
+PASSWORD = "SUA_SENHA"
+MQTT_SERVER = "IP_DO_BROKER"
+CLIENT_ID = "esp32s3_smartnode"
+TOPIC = b"cartel/smartnode/data"
 
-A arquitetura que encontrei no código — utilizando MqttClient injetado via Hilt — está bem estruturada. O MQTT garante que, enquanto o camião ou a balança estiverem online, a sua aplicação terá os dados de peso atualizados sem atrasos significativos, o que é o comportamento esperado para este tipo de software industrial.
+# --- Inicialização de Hardware ---
+scale = HX711(d_out=4, pd_sck=5)
+scale.set_scale(420.5)
 
-Recomendação: Mantenha o MQTT. Se sentir que a aplicação está a falhar, o problema provavelmente não será o protocolo, mas sim a configuração da Qualidade de Serviço (QoS) nas suas mensagens MQTT (garantindo se a mensagem deve ser entregue exatamente uma vez ou apenas enviada sem confirmação).
+spi = SPI(1, baudrate=1000000, polarity=0, phase=0, sck=Pin(14), miso=Pin(12))
+cs = Pin(15, Pin.OUT)
+thermocouple = umax6675.MAX6675(spi, cs)
 
-# DashboardScreen.kt
-Status de Conexão: No topo, a etiqueta "Smart Node Offline" indica que a aplicação não está a conseguir comunicar com o hardware da balança. O indicador "ERROR" no canto superior direito reforça que existe uma falha de comunicação ativa.
+vibration_sensor = Pin(18, Pin.IN)
+adc = ADC(Pin(34))
 
-Painéis de Leitura:
+def connect_wifi():
+    wlan = network.WLAN(network.STA_IF)
+    wlan.active(True)
+    wlan.connect(SSID, PASSWORD)
+    while not wlan.isconnected():
+        time.sleep(0.5)
 
-Peso Bruto: Mostra o peso total sobre a balança. Atualmente está a marcar 0.0 kg.
+def main():
+    connect_wifi()
+    client = MQTTClient(CLIENT_ID, MQTT_SERVER)
+    client.connect()
+    
+    while True:
+        try:
+            # Coleta de métricas
+            weight = scale.read_average(times=5)
+            temp = thermocouple.read()
+            vibration = vibration_sensor.value()
+            
+            # Publicação apenas em estado de estabilidade (baixa vibração)
+            if vibration == 0:
+                payload = {
+                    "weight": weight,
+                    "temperature": temp,
+                    "isVibrating": False
+                }
+                client.publish(TOPIC, json.dumps(payload).encode())
+        except Exception as e:
+            time.sleep(3)
+            main()
+        time.sleep(1)
 
-Tara: Exibe o peso do recipiente ou embalagem que deve ser subtraído do peso bruto. Atualmente em 0.0 kg.
+if __name__ == "__main__":
+    main()
+```
 
-PESO LÍQUIDO ATUAL: É o cálculo automático do peso real da carga, subtraindo a Tara do Peso Bruto. Atualmente em 0.0 kg.
-
-Botão de Ação: O botão "ZERAR BALANÇA" serve para enviar um comando ao sistema para definir o peso atual como zero (função de tara), permitindo que o utilizador inicie uma medição ignorando o peso de um recipiente vazio que esteja sobre a balança.
-
-Resumo: O app está operacional, mas o dispositivo IoT (a balança) está desconectado, o que impede a leitura de qualquer dado de pesagem no momento.
+---
+*Desenvolvido por Disposal Queen Engineering Team.*

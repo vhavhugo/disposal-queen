@@ -3,9 +3,11 @@ package com.disposal.cartel.presentation.viewmodel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.disposal.cartel.data.remote.mqtt.MqttConnectionStatus
+import com.disposal.cartel.domain.model.SensorData
 import com.disposal.cartel.domain.model.WeightReading
 import com.disposal.cartel.domain.usecase.ConnectMqttUseCase
 import com.disposal.cartel.domain.usecase.GetConnectionStatusUseCase
+import com.disposal.cartel.domain.usecase.GetSensorDataUseCase
 import com.disposal.cartel.domain.usecase.GetWeightUseCase
 import com.disposal.cartel.domain.usecase.ZeroTruckUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -19,6 +21,7 @@ import javax.inject.Inject
 @HiltViewModel
 class DashboardViewModel @Inject constructor(
     private val getWeightUseCase: GetWeightUseCase,
+    private val getSensorDataUseCase: GetSensorDataUseCase,
     private val zeroTruckUseCase: ZeroTruckUseCase,
     private val connectMqttUseCase: ConnectMqttUseCase,
     private val getConnectionStatusUseCase: GetConnectionStatusUseCase
@@ -26,6 +29,9 @@ class DashboardViewModel @Inject constructor(
 
     private val _weightState = MutableStateFlow<WeightReading?>(null)
     val weightState: StateFlow<WeightReading?> = _weightState.asStateFlow()
+
+    private val _sensorData = MutableStateFlow<SensorData?>(null)
+    val sensorData: StateFlow<SensorData?> = _sensorData.asStateFlow()
 
     private val _connectionStatus = MutableStateFlow(MqttConnectionStatus.DISCONNECTED)
     val connectionStatus: StateFlow<MqttConnectionStatus> = _connectionStatus.asStateFlow()
@@ -39,6 +45,7 @@ class DashboardViewModel @Inject constructor(
     init {
         connect()
         observeWeightUpdates()
+        observeSensorUpdates()
         observeConnectionStatus()
     }
 
@@ -56,6 +63,18 @@ class DashboardViewModel @Inject constructor(
                 }
                 .collect { weight ->
                     _weightState.value = weight
+                }
+        }
+    }
+
+    private fun observeSensorUpdates() {
+        viewModelScope.launch {
+            getSensorDataUseCase()
+                .catch { exception ->
+                    _error.value = "Erro nos sensores: ${exception.message}"
+                }
+                .collect { data ->
+                    _sensorData.value = data
                 }
         }
     }
