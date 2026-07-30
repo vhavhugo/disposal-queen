@@ -36,6 +36,27 @@ Projetar, implementar e validar um protótipo funcional de um nó inteligente (S
 
 ---
 
+## 📚 Fundamentação Teórica e Estado da Arte
+
+A pesquisa bibliográfica para o projeto **Disposal Queen** converge em três frentes principais: arquiteturas IoT, sensoriamento dinâmico e o modelo PAYT vinculado à economia circular.
+
+### 1. Arquiteturas IoT e Gestão de Resíduos
+A literatura estabelece que sistemas IoT para gestão de resíduos utilizam sensores em tempo real para otimizar a logística operacional.
+- **Eficiência Logística:** Substituição de coletas fixas por rotas dinâmicas baseadas no estado real dos contentores, reduzindo custos e emissões (Addas, 2024; Pardini, 2020).
+- **Resultados Operacionais:** Estudos indicam melhorias de até 32% nas rotas e 29% de redução em consumo de combustível através do monitoramento IIoT (Addas, 2024).
+
+### 2. Sensoriamento e Aplicações Móveis
+O monitoramento de massa através de células de carga, aliado ao protocolo MQTT e interfaces Android, representa a camada prática para visualização e tomada de decisão imediata.
+- **Tecnologias de Leitura:** A combinação de células de carga com sensores de apoio permite medir volume e peso com precisão industrial (Hussain, 2024; Mohammad, 2025).
+- **Interface em Tempo Real:** Apps nativos são cruciais para alertas e acionamento operacional quando limiares críticos de descarte são atingidos (Rani, 2021).
+
+### 3. PAYT (Pay-As-You-Throw) e Economia Circular
+Integrar tarifação por descarte com rastreamento digital aumenta a transparência e incentiva a economia circular.
+- **Rastreabilidade:** O modelo PAYT favorece a prevenção e a separação na fonte, alinhando o comportamento do usuário ao custo real do serviço (Mateev, 2025; Shan, 2024).
+- **Impacto Comportamental:** Embora a tecnologia facilite o monitoramento, o sucesso do PAYT depende do desenho institucional e da adesão social para promover a reciclagem efetiva (Taleb, 2021; Vesmaș, 2026).
+
+---
+
 ## 🏗️ Arquitetura do Software
 
 O aplicativo Android foi desenvolvido seguindo os rigorosos princípios da **Clean Architecture**, garantindo manutenibilidade, testabilidade e escalabilidade:
