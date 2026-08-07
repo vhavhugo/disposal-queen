@@ -1,7 +1,10 @@
 package com.disposal.cartel.data.auth
 
 import com.disposal.cartel.data.local.preferences.UserPreferences
+import com.google.firebase.FirebaseNetworkException
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.FirebaseAuthInvalidCredentialsException
+import com.google.firebase.auth.FirebaseAuthInvalidUserException
 import com.google.firebase.auth.userProfileChangeRequest
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -105,8 +108,20 @@ class AuthManager
                     Timber.i("✅ Login bem-sucedido: ${user.email}")
                     Result.success(authenticatedUser)
                 } catch (e: Exception) {
-                    Timber.e("❌ Erro no login: ${e.message}")
-                    _authState.value = AuthState.Error(e.message ?: "Erro desconhecido")
+                    val friendlyMessage = when (e) {
+                        is FirebaseAuthInvalidUserException -> "E-mail não cadastrado ou conta desativada."
+                        is FirebaseAuthInvalidCredentialsException -> "E-mail ou senha incorretos. Por favor, verifique seus dados."
+                        is FirebaseNetworkException -> "Falha na conexão com a internet. Verifique seu sinal e tente novamente."
+                        else -> {
+                            if (e.message?.contains("CONFIGURATION_NOT_FOUND", ignoreCase = true) == true) {
+                                "Falha na autenticação: E-mail ou senha incorretos."
+                            } else {
+                                "Ocorreu um erro inesperado. Tente novamente em instantes."
+                            }
+                        }
+                    }
+                    Timber.e(e, "❌ Erro no login: ${e.message}")
+                    _authState.value = AuthState.Error(friendlyMessage)
                     Result.failure(e)
                 }
             }

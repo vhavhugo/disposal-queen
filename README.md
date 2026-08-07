@@ -261,4 +261,15 @@ if __name__ == "__main__":
 ```
 
 ---
+
+## 🚀 Execução e Testes
+
+Para iniciar o Smart Node e começar a enviar dados para o aplicativo, utilize o comando abaixo no seu terminal:
+
+```bash
+# Executa o código MicroPython diretamente no ESP32-S3
+python3 -m mpremote run main.py
+```
+
+---
 *Desenvolvido por Disposal Queen Engineering Team.*

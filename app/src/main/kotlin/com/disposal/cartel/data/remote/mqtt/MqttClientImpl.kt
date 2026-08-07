@@ -53,7 +53,7 @@ class MqttClientImpl @Inject constructor() : MqttClient {
             client?.setCallback(object : MqttCallbackExtended {
                 override fun connectComplete(reconnect: Boolean, serverURI: String?) {
                     _connectionStatus.value = MqttConnectionStatus.CONNECTED
-                    Timber.d("MQTT Connected to $serverURI (reconnect: $reconnect)")
+                    Timber.i("✅ MQTT Connected to $serverURI (reconnect: $reconnect)")
                     // Subscribe on connect
                     subscribe(config.weightTopic)
                     subscribe(config.sensorTopic)
@@ -61,12 +61,13 @@ class MqttClientImpl @Inject constructor() : MqttClient {
 
                 override fun connectionLost(cause: Throwable?) {
                     _connectionStatus.value = MqttConnectionStatus.DISCONNECTED
-                    Timber.e(cause, "MQTT Connection lost")
+                    Timber.e(cause, "❌ MQTT Connection lost")
                 }
 
                 @Suppress("TooGenericExceptionCaught")
                 override fun messageArrived(topic: String?, message: MqttMessage?) {
                     val payload = message?.payload?.let { String(it) } ?: return
+                    Timber.d("📩 Message arrived on $topic: $payload")
                     try {
                         when (topic) {
                             config.weightTopic -> {

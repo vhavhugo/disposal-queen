@@ -20,6 +20,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Divider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -30,6 +31,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -98,6 +100,7 @@ private fun dashboardScreenContent(
             sensorData = sensorData,
             isLoading = isLoading,
             error = error,
+            connectionStatus = connectionStatus,
             onZero = onZero,
             modifier = Modifier.padding(paddingValues),
         )
@@ -126,9 +129,17 @@ private fun dashboardContent(
     sensorData: SensorData?,
     isLoading: Boolean,
     error: String?,
+    connectionStatus: MqttConnectionStatus,
     onZero: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val derivedStatus = when {
+        connectionStatus != MqttConnectionStatus.CONNECTED -> WeightStatus.OFFLINE
+        sensorData != null -> if (sensorData.isVibrating) WeightStatus.UNSTABLE else WeightStatus.STABLE
+        weightState != null -> weightState.status
+        else -> WeightStatus.OFFLINE
+    }
+
     Column(
         modifier =
             modifier
@@ -137,11 +148,17 @@ private fun dashboardContent(
                 .verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(SPACING_16.dp),
     ) {
-        statusCard(status = weightState?.status ?: WeightStatus.OFFLINE)
+        statusCard(status = derivedStatus)
+
+        // --- SEÇÃO DE PESAGEM ---
+        Text(
+            text = "MÉTRICAS DE PESAGEM",
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.outline,
+            fontWeight = FontWeight.Bold
+        )
 
         weightMetrics(weightState, sensorData)
-
-        sensorMetrics(sensorData)
 
         metricCard(
             title = "PESO LÍQUIDO ATUAL",
@@ -151,6 +168,22 @@ private fun dashboardContent(
             containerColor = MaterialTheme.colorScheme.secondaryContainer,
             contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
         )
+
+        Divider(
+            modifier = Modifier.padding(vertical = SPACING_8.dp),
+            thickness = 1.dp,
+            color = MaterialTheme.colorScheme.outlineVariant
+        )
+
+        // --- SEÇÃO DE TELEMETRIA OPERACIONAL ---
+        Text(
+            text = "TELEMETRIA OPERACIONAL",
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.outline,
+            fontWeight = FontWeight.Bold
+        )
+
+        sensorMetrics(sensorData)
 
         Spacer(modifier = Modifier.height(SPACING_8.dp))
 
