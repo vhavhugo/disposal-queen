@@ -6,9 +6,7 @@ from umqtt.simple import MQTTClient
 from hx711 import HX711
 
 # Configurações de Rede e Broker
-# ATENÇÃO: O ESP32 suporta apenas redes 2.4GHz. 
-# Se sua rede for "Casa 67-5G", tente conectar na versão 2.4GHz (ex: "Casa 67").
-WIFI_SSID = "Casa 67" # Mude aqui para o nome da sua rede 2.4GHz
+WIFI_SSID = "Casa 67"
 WIFI_PASS = "LuKvic5831"
 MQTT_BROKER = "192.168.15.53"
 MQTT_CLIENT_ID = "esp32_smartnode_vhavhugo"
@@ -18,11 +16,11 @@ MQTT_TOPIC = b"cartel/smartnode/data"
 PIN_DT = 4
 PIN_SCK = 5
 PIN_VIB = 18
-CALIBRATION_FACTOR = 420.5  # Fator a ser definido nos testes
+CALIBRATION_FACTOR = 420.5
 
 class SmartNode:
     def __init__(self):
-        # Inicialização dos Sensores
+        print("Iniciando hardware...")
         self.scale = HX711(d_out=PIN_DT, pd_sck=PIN_SCK)
         self.scale.set_scale(CALIBRATION_FACTOR)
         self.vibration_sensor = Pin(PIN_VIB, Pin.IN)
@@ -31,68 +29,62 @@ class SmartNode:
     def connect_network(self):
         wlan = network.WLAN(network.STA_IF)
         
-        # Ativa a interface ANTES de escanear ou conectar
-        print("Ativando rádio Wi-Fi...")
+        # RESET AGRESSIVO DO RÁDIO
+        print("Resetando interface Wi-Fi...")
+        wlan.active(False)
+        time.sleep(2) # Espera 2 segundos reais
         wlan.active(True)
-        time.sleep(1) 
-        
-        print("Escaneando redes 2.4GHz disponíveis...")
-        networks = wlan.scan()
-        if not networks:
-            print("AVISO: Nenhuma rede Wi-Fi encontrada. Verifique a antena do ESP32.")
-        for net in networks:
-            ssid = net[0].decode()
-            rssi = net[3] # Força do sinal
-            print("Rede encontrada: {:s} (Sinal: {:d}dBm)".format(ssid, rssi))
+        time.sleep(2) # Espera o rádio acordar
         
         if not wlan.isconnected():
-            print("Conectando à rede:", WIFI_SSID)
+            print("Escaneando redes...")
+            nets = wlan.scan()
+            print("Redes encontradas:", len(nets))
+            
+            print("Conectando a:", WIFI_SSID)
             wlan.connect(WIFI_SSID, WIFI_PASS)
             
-            # Timeout de 15 segundos para conexão
-            attempt = 0
-            while not wlan.isconnected() and attempt < 30:
-                time.sleep(0.5)
-                attempt += 1
-                if attempt % 5 == 0:
-                    print("Aguardando Wi-Fi... (tentativa", attempt, ")")
-                
+            # Timeout longo para evitar Internal Error
+            for _ in range(30):
+                if wlan.isconnected():
+                    break
+                print(".", end="")
+                time.sleep(1)
+        
         if wlan.isconnected():
-            print("Wi-Fi Conectado! IP:", wlan.ifconfig()[0])
+            print("\nWi-Fi Conectado! IP:", wlan.ifconfig()[0])
         else:
-            print("ERRO: Não foi possível conectar a", WIFI_SSID)
-            print("DICA: Se a rede não apareceu no scan, o ESP32-S3 não está alcançando o roteador.")
-            raise OSError("Falha na conexão Wi-Fi")
+            print("\nERRO: Wi-Fi falhou.")
+            raise OSError("Wifi falhou")
 
     def connect_mqtt(self):
-        self.mqtt_client.connect()
-
-    def read_sensors_and_publish(self):
-        # Leitura bloqueada se houver vibração (1 = detectado)
-        is_vibrating = self.vibration_sensor.value() == 1
-
-        if not is_vibrating:
-            weight = self.scale.read_average(times=5)
-
-            payload = {
-                "weight": round(weight, 2),
-                "isVibrating": False
-            }
-
-            # Serialização e Publicação
-            json_payload = json.dumps(payload)
-            self.mqtt_client.publish(MQTT_TOPIC, json_payload.encode())
+        print("Conectando ao Broker MQTT...")
+        try:
+            self.mqtt_client.connect()
+            print("Sucesso! Broker conectado.")
+        except Exception as e:
+            print("Erro ao conectar no Broker:", e)
+            raise e
 
     def run(self):
-        self.connect_network()
-        self.connect_mqtt()
-        while True:
-            try:
-                self.read_sensors_and_publish()
-            except Exception as e:
-                # Tratamento de exceções e reconexão em caso de falha de rede
-                time.sleep(2)
-            time.sleep(1)
+        try:
+            self.connect_network()
+            self.connect_mqtt()
+            print("Sistema pronto. Publicando dados...")
+            while True:
+                is_vibrating = self.vibration_sensor.value() == 1
+                if not is_vibrating:
+                    weight = self.scale.read_average(times=5)
+                    payload = {"weight": round(weight, 2), "isVibrating": False}
+                    self.mqtt_client.publish(MQTT_TOPIC, json.dumps(payload).encode())
+                    print("Dado enviado:", payload)
+                time.sleep(1)
+        except Exception as e:
+            print("Erro crítico no loop:", e)
+            time.sleep(5)
+            # Tenta reiniciar o rádio se der erro
+            import machine
+            machine.reset()
 
 if __name__ == "__main__":
     node = SmartNode()
