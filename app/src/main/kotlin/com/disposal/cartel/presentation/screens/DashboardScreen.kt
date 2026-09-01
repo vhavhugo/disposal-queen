@@ -1,5 +1,8 @@
 package com.disposal.cartel.presentation.screens
 
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -7,8 +10,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.ElectricBolt
@@ -21,14 +26,25 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Divider
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.foundation.layout.Box
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -48,6 +64,7 @@ import com.disposal.cartel.presentation.viewmodel.DashboardViewModel
 
 import java.util.Locale
 
+private const val PRICE_PER_KG = 2.50 // Exemplo: R$ 2,50 por kg
 private const val SPACING_8 = 8
 private const val SPACING_12 = 12
 private const val SPACING_16 = 16
@@ -74,6 +91,7 @@ fun dashboardScreen(
         error = error,
         connectionStatus = connectionStatus,
         onZero = { viewModel.zeroTruck("TRUCK-001") },
+        onToggleConnection = { viewModel.toggleConnection() },
         modifier = modifier
     )
 }
@@ -87,6 +105,7 @@ private fun dashboardScreenContent(
     error: String?,
     connectionStatus: MqttConnectionStatus,
     onZero: () -> Unit,
+    onToggleConnection: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Scaffold(
@@ -102,6 +121,7 @@ private fun dashboardScreenContent(
             error = error,
             connectionStatus = connectionStatus,
             onZero = onZero,
+            onToggleConnection = onToggleConnection,
             modifier = Modifier.padding(paddingValues),
         )
     }
@@ -131,6 +151,7 @@ private fun dashboardContent(
     error: String?,
     connectionStatus: MqttConnectionStatus,
     onZero: () -> Unit,
+    onToggleConnection: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val derivedStatus = when {
@@ -148,7 +169,19 @@ private fun dashboardContent(
                 .verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(SPACING_16.dp),
     ) {
-        statusCard(status = derivedStatus)
+        statusCard(
+            status = derivedStatus,
+            modifier = Modifier.pointerInput(Unit) {
+                detectTapGestures { onToggleConnection() }
+            }
+        )
+
+        var showPriceDialog by remember { mutableStateOf(false) }
+        var showTaraMenu by remember { mutableStateOf(false) }
+        var manualTara by remember { mutableStateOf(5.0) } // Inicia com 5 kg
+
+        val currentWeight = weightState?.netWeight ?: sensorData?.weight ?: 0.0
+        val totalCharge = currentWeight * PRICE_PER_KG
 
         // --- SEÇÃO DE PESAGEM ---
         Text(
@@ -158,11 +191,48 @@ private fun dashboardContent(
             fontWeight = FontWeight.Bold
         )
 
-        weightMetrics(weightState, sensorData)
+        Row(horizontalArrangement = Arrangement.spacedBy(SPACING_12.dp)) {
+            metricCard(
+                title = "Peso Bruto",
+                value = String.format(Locale.getDefault(), "%.2f", weightState?.grossWeight ?: sensorData?.weight ?: 0.0),
+                unit = "kg",
+                icon = Icons.Default.Scale,
+                containerColor = DQTeal,
+                contentColor = Color.White,
+                modifier = Modifier.weight(1f),
+            )
+            
+            Box(modifier = Modifier.weight(1f)) {
+                metricCard(
+                    title = "Tara",
+                    value = String.format(Locale.getDefault(), "%.2f", manualTara),
+                    unit = "kg",
+                    icon = Icons.Default.Timer,
+                    modifier = Modifier.pointerInput(Unit) {
+                        detectTapGestures { showTaraMenu = true }
+                    }
+                )
+
+                DropdownMenu(
+                    expanded = showTaraMenu,
+                    onDismissRequest = { showTaraMenu = false }
+                ) {
+                    listOf(5, 10, 15).forEach { weight ->
+                        DropdownMenuItem(
+                            text = { Text("$weight kg") },
+                            onClick = {
+                                manualTara = weight.toDouble()
+                                showTaraMenu = false
+                            }
+                        )
+                    }
+                }
+            }
+        }
 
         metricCard(
             title = "PESO LÍQUIDO ATUAL",
-            value = String.format(Locale.getDefault(), "%.2f", weightState?.netWeight ?: sensorData?.weight ?: 0.0),
+            value = String.format(Locale.getDefault(), "%.2f", (weightState?.netWeight ?: sensorData?.weight ?: 0.0) - manualTara),
             unit = "kg",
             icon = Icons.Default.Info,
             containerColor = MaterialTheme.colorScheme.secondaryContainer,
@@ -187,13 +257,42 @@ private fun dashboardContent(
 
         Spacer(modifier = Modifier.height(SPACING_8.dp))
 
+        // Botão Zerar Balança (Com cálculo de preço)
         cartelButton(
             text = "Zerar Balança",
-            onClick = onZero,
+            onClick = { if (currentWeight > 0) showPriceDialog = true else onZero() },
             isLoading = isLoading,
-            enabled = true,
+            enabled = connectionStatus == MqttConnectionStatus.CONNECTED,
             containerColor = DQTeal,
+            modifier = Modifier.fillMaxWidth()
         )
+
+        // Dialog de Preço/Cobrança
+        if (showPriceDialog) {
+            AlertDialog(
+                onDismissRequest = { showPriceDialog = false },
+                title = { Text("Resumo da Cobrança") },
+                text = {
+                    Text(
+                        "Peso atual: ${String.format(Locale.getDefault(), "%.2f", currentWeight)} kg\n" +
+                                "Valor a ser cobrado: R$ ${String.format(Locale.getDefault(), "%.2f", totalCharge)}"
+                    )
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        onZero()
+                        showPriceDialog = false
+                    }) {
+                        Text("CONFIRMAR E ZERAR", color = DQTeal, fontWeight = FontWeight.Bold)
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showPriceDialog = false }) {
+                        Text("CANCELAR")
+                    }
+                }
+            )
+        }
 
         error?.let {
             errorMessageCard(it)
@@ -203,24 +302,7 @@ private fun dashboardContent(
 
 @Composable
 private fun weightMetrics(weightState: WeightReading?, sensorData: SensorData?) {
-    Row(horizontalArrangement = Arrangement.spacedBy(SPACING_12.dp)) {
-        metricCard(
-            title = "Peso Bruto",
-            value = String.format(Locale.getDefault(), "%.2f", weightState?.grossWeight ?: sensorData?.weight ?: 0.0),
-            unit = "kg",
-            icon = Icons.Default.Scale,
-            containerColor = DQTeal,
-            contentColor = Color.White,
-            modifier = Modifier.weight(1f),
-        )
-        metricCard(
-            title = "Tara",
-            value = String.format(Locale.getDefault(), "%.2f", weightState?.tare ?: 0.0),
-            unit = "kg",
-            icon = Icons.Default.Timer,
-            modifier = Modifier.weight(1f),
-        )
-    }
+    // Função removida pois foi integrada diretamente no dashboardContent
 }
 
 @Composable
@@ -340,7 +422,8 @@ private fun dashboardScreenPreview() {
             isLoading = false,
             error = null,
             connectionStatus = MqttConnectionStatus.CONNECTED,
-            onZero = {}
+            onZero = {},
+            onToggleConnection = {}
         )
     }
 }

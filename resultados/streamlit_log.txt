@@ -1,0 +1,13 @@
+2026-08-31 22:36:04.303 "general.email" is not a valid config option. If you previously had this config option set, it may have been removed.
+2026-08-31 22:36:04.304 "general.usageStats" is not a valid config option. If you previously had this config option set, it may have been removed.
+2026-08-31 22:36:05.262 Uvicorn server started on 127.0.0.1:8501
+
+  You can now view your Streamlit app in your browser.
+
+  URL: http://127.0.0.1:8501
+
+  For better performance, install the Watchdog module:
+
+  $ xcode-select --install
+  $ pip install watchdog
+            

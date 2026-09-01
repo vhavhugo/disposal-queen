@@ -6,6 +6,7 @@ import com.disposal.cartel.data.remote.mqtt.MqttConnectionStatus
 import com.disposal.cartel.domain.model.SensorData
 import com.disposal.cartel.domain.model.WeightReading
 import com.disposal.cartel.domain.usecase.ConnectMqttUseCase
+import com.disposal.cartel.domain.usecase.DisconnectMqttUseCase
 import com.disposal.cartel.domain.usecase.GetConnectionStatusUseCase
 import com.disposal.cartel.domain.usecase.GetSensorDataUseCase
 import com.disposal.cartel.domain.usecase.GetWeightUseCase
@@ -24,6 +25,7 @@ class DashboardViewModel @Inject constructor(
     private val getSensorDataUseCase: GetSensorDataUseCase,
     private val zeroTruckUseCase: ZeroTruckUseCase,
     private val connectMqttUseCase: ConnectMqttUseCase,
+    private val disconnectMqttUseCase: DisconnectMqttUseCase,
     private val getConnectionStatusUseCase: GetConnectionStatusUseCase
 ) : ViewModel() {
 
@@ -52,6 +54,19 @@ class DashboardViewModel @Inject constructor(
     private fun connect() {
         viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
             connectMqttUseCase()
+        }
+    }
+
+    fun toggleConnection() {
+        viewModelScope.launch {
+            if (_connectionStatus.value == MqttConnectionStatus.CONNECTED) {
+                disconnectMqttUseCase()
+                // Reset states when disconnecting
+                _weightState.value = null
+                _sensorData.value = null
+            } else {
+                connectMqttUseCase()
+            }
         }
     }
 

@@ -1,16 +1,17 @@
 import network
 import time
 import json
-from machine import Pin
+from machine import Pin, reset
 from umqtt.simple import MQTTClient
 from hx711 import HX711
 
 # Configurações de Rede e Broker
 WIFI_SSID = "Casa 67"
 WIFI_PASS = "LuKvic5831"
-MQTT_BROKER = "192.168.15.53"
-MQTT_CLIENT_ID = "esp32_smartnode_vhavhugo"
-MQTT_TOPIC = b"cartel/smartnode/data"
+MQTT_BROKER = "broker.emqx.io"
+MQTT_CLIENT_ID = "esp32_smartnode_dq_final"
+MQTT_TOPIC_PUB = b"cartel/smartnode/data"
+MQTT_TOPIC_SUB = b"cartel/weight/commands"
 
 # Mapeamento de Hardware (ESP32-S3)
 PIN_DT = 4
@@ -23,68 +24,63 @@ class SmartNode:
         print("Iniciando hardware...")
         self.scale = HX711(d_out=PIN_DT, pd_sck=PIN_SCK)
         self.scale.set_scale(CALIBRATION_FACTOR)
+        # Tara automática ao ligar
+        print("Tarando balança... remova o peso.")
+        self.scale.tare()
+        
         self.vibration_sensor = Pin(PIN_VIB, Pin.IN)
-        self.mqtt_client = MQTTClient(MQTT_CLIENT_ID, MQTT_BROKER)
+        self.mqtt_client = MQTTClient(MQTT_CLIENT_ID, MQTT_BROKER, keepalive=60)
+        self.mqtt_client.set_callback(self.on_message)
+
+    def on_message(self, topic, msg):
+        print("Comando recebido:", msg)
+        try:
+            data = json.loads(msg)
+            if data.get("command") == "zero":
+                print("Executando TARA (Zerar)...")
+                self.scale.tare()
+        except:
+            print("Erro ao processar comando JSON")
 
     def connect_network(self):
         wlan = network.WLAN(network.STA_IF)
-        
-        # RESET AGRESSIVO DO RÁDIO
-        print("Resetando interface Wi-Fi...")
-        wlan.active(False)
-        time.sleep(2) # Espera 2 segundos reais
         wlan.active(True)
-        time.sleep(2) # Espera o rádio acordar
-        
         if not wlan.isconnected():
-            print("Escaneando redes...")
-            nets = wlan.scan()
-            print("Redes encontradas:", len(nets))
-            
-            print("Conectando a:", WIFI_SSID)
+            print("Conectando Wi-Fi...")
             wlan.connect(WIFI_SSID, WIFI_PASS)
-            
-            # Timeout longo para evitar Internal Error
-            for _ in range(30):
-                if wlan.isconnected():
-                    break
-                print(".", end="")
+            for _ in range(20):
+                if wlan.isconnected(): break
                 time.sleep(1)
-        
-        if wlan.isconnected():
-            print("\nWi-Fi Conectado! IP:", wlan.ifconfig()[0])
-        else:
-            print("\nERRO: Wi-Fi falhou.")
-            raise OSError("Wifi falhou")
-
-    def connect_mqtt(self):
-        print("Conectando ao Broker MQTT...")
-        try:
-            self.mqtt_client.connect()
-            print("Sucesso! Broker conectado.")
-        except Exception as e:
-            print("Erro ao conectar no Broker:", e)
-            raise e
+        print("Wi-Fi OK:", wlan.ifconfig()[0])
 
     def run(self):
+        self.connect_network()
         try:
-            self.connect_network()
-            self.connect_mqtt()
-            print("Sistema pronto. Publicando dados...")
+            self.mqtt_client.connect()
+            self.mqtt_client.subscribe(MQTT_TOPIC_SUB)
+            print("Conectado e ouvindo comandos!")
+            
             while True:
+                # Verifica se há comandos de TARA vindos do App
+                self.mqtt_client.check_msg()
+                
                 is_vibrating = self.vibration_sensor.value() == 1
                 if not is_vibrating:
-                    weight = self.scale.read_average(times=5)
-                    payload = {"weight": round(weight, 2), "isVibrating": False}
-                    self.mqtt_client.publish(MQTT_TOPIC, json.dumps(payload).encode())
-                    print("Dado enviado:", payload)
+                    weight = self.scale.get_units(5) # Pega o valor real com a escala
+                    payload = {
+                        "weight": round(weight, 2),
+                        "isVibrating": False,
+                        "temperature": 25.0, # Exemplo fixo por enquanto
+                        "current": 0.5
+                    }
+                    self.mqtt_client.publish(MQTT_TOPIC_PUB, json.dumps(payload).encode())
+                    print("Peso enviado:", payload["weight"], "kg")
+                
                 time.sleep(1)
         except Exception as e:
-            print("Erro crítico no loop:", e)
+            print("Erro crítico:", e)
             time.sleep(5)
-            # Tenta reiniciar o rádio se der erro
-            import machine
-            machine.reset()
+            reset()
 
 if __name__ == "__main__":
     node = SmartNode()

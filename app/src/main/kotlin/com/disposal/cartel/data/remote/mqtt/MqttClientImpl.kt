@@ -133,6 +133,7 @@ class MqttClientImpl @Inject constructor() : MqttClient {
                     qos = MQTT_QOS_1
                 }
                 client?.publish(topic, mqttMessage)
+                Timber.i("📤 Message published to $topic: $message")
             } else {
                 Timber.w("MQTT not connected, cannot publish to $topic")
             }
