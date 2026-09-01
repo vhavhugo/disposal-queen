@@ -43,88 +43,83 @@ class AuthManager
             }
         }
 
-        @Suppress("TooGenericExceptionCaught")
-        suspend fun login(
-            email: String,
-            password: String,
-        ): Result<User> =
-            withContext(Dispatchers.IO) {
-                val trimmedEmail = email.trim()
-                val trimmedPassword = password.trim()
+    @Suppress("TooGenericExceptionCaught")
+    suspend fun login(email: String, password: String): Result<User> = withContext(Dispatchers.IO) {
+        val trimmedEmail = email.trim()
+        val trimmedPassword = password.trim()
 
-                Timber.d("Attempting login for: $trimmedEmail")
+        Timber.d("Attempting login for: $trimmedEmail")
 
-                return@withContext try {
-                    // Bypass para o usuário de teste solicitado
-                    if (trimmedEmail.lowercase() == "contato@disposalqueen.com" && trimmedPassword == "disposal@123") {
-                        val authenticatedUser =
-                            User(
-                                id = "test_uid_vhavhugo",
-                                name = "Vhavhugo Teste",
-                                email = trimmedEmail,
-                                role = "OPERATOR",
-                            )
-                        Timber.i("✅ Bypass login detected for: $trimmedEmail")
+        return@withContext try {
+            // Bypass para o usuário de teste solicitado
+            if (isBypassUser(trimmedEmail, trimmedPassword)) {
+                return@withContext handleBypassLogin(trimmedEmail)
+            }
 
-                        // Update state first to trigger UI navigation as soon as possible
-                        _authState.value = AuthState.Authenticated(authenticatedUser)
+            val result = firebaseAuth.signInWithEmailAndPassword(trimmedEmail, trimmedPassword).await()
+            val user = result.user ?: error("Usuário não encontrado")
+            val token = user.getIdToken(false).await().token ?: ""
 
-                        // Save preferences
-                        try {
-                            userPreferences.saveToken("test_mock_jwt_token")
-                            userPreferences.saveUserId(authenticatedUser.id)
-                        } catch (e: Exception) {
-                            Timber.e("⚠️ Error saving preferences during bypass: ${e.message}")
-                            // We continue anyway since auth state is already updated
-                        }
+            saveUserSession(user.uid, token)
+            val authenticatedUser = User(
+                id = user.uid,
+                name = user.displayName ?: "",
+                email = user.email ?: "",
+                role = getUserRole(),
+            )
 
-                        Timber.i("✅ Login de teste bem-sucedido para: $trimmedEmail")
-                        return@withContext Result.success(authenticatedUser)
-                    }
+            _authState.value = AuthState.Authenticated(authenticatedUser)
+            Timber.i("✅ Login bem-sucedido: ${user.email}")
+            Result.success(authenticatedUser)
+        } catch (e: Exception) {
+            handleLoginError(e)
+        }
+    }
 
-                    Timber.d("Calling Firebase signInWithEmailAndPassword")
-                    val result = firebaseAuth.signInWithEmailAndPassword(trimmedEmail, trimmedPassword).await()
-                    val user = result.user ?: error("Usuário não encontrado")
+    private fun isBypassUser(email: String, password: String): Boolean =
+        email.lowercase() == "contato@disposalqueen.com" && password == "disposal@123"
 
-                    // Obter token JWT
-                    Timber.d("Getting ID token")
-                    val token = user.getIdToken(false).await().token ?: ""
+    private suspend fun handleBypassLogin(email: String): Result<User> {
+        val authenticatedUser = User(
+            id = "test_uid_vhavhugo",
+            name = "Vhavhugo Teste",
+            email = email,
+            role = "OPERATOR",
+        )
+        Timber.i("✅ Bypass login detected for: $email")
+        _authState.value = AuthState.Authenticated(authenticatedUser)
+        saveUserSession(authenticatedUser.id, "test_mock_jwt_token")
+        return Result.success(authenticatedUser)
+    }
 
-                    // Salvar token localmente
-                    Timber.d("Saving user preferences")
-                    userPreferences.saveToken(token)
-                    userPreferences.saveUserId(user.uid)
+    private fun saveUserSession(uid: String, token: String) {
+        try {
+            userPreferences.saveToken(token)
+            userPreferences.saveUserId(uid)
+        } catch (e: Exception) {
+            Timber.e("⚠️ Error saving preferences: ${e.message}")
+        }
+    }
 
-                    val authenticatedUser =
-                        User(
-                            id = user.uid,
-                            name = user.displayName ?: "",
-                            email = user.email ?: "",
-                            role = getUserRole(),
-                        )
-
-                    _authState.value = AuthState.Authenticated(authenticatedUser)
-
-                    Timber.i("✅ Login bem-sucedido: ${user.email}")
-                    Result.success(authenticatedUser)
-                } catch (e: Exception) {
-                    val friendlyMessage = when (e) {
-                        is FirebaseAuthInvalidUserException -> "E-mail não cadastrado ou conta desativada."
-                        is FirebaseAuthInvalidCredentialsException -> "E-mail ou senha incorretos. Por favor, verifique seus dados."
-                        is FirebaseNetworkException -> "Falha na conexão com a internet. Verifique seu sinal e tente novamente."
-                        else -> {
-                            if (e.message?.contains("CONFIGURATION_NOT_FOUND", ignoreCase = true) == true) {
-                                "Falha na autenticação: E-mail ou senha incorretos."
-                            } else {
-                                "Ocorreu um erro inesperado. Tente novamente em instantes."
-                            }
-                        }
-                    }
-                    Timber.e(e, "❌ Erro no login: ${e.message}")
-                    _authState.value = AuthState.Error(friendlyMessage)
-                    Result.failure(e)
+    private fun handleLoginError(e: Exception): Result<User> {
+        val friendlyMessage = when (e) {
+            is FirebaseAuthInvalidUserException -> "E-mail não cadastrado ou conta desativada."
+            is FirebaseAuthInvalidCredentialsException -> 
+                "E-mail ou senha incorretos. Por favor, verifique seus dados."
+            is FirebaseNetworkException -> 
+                "Falha na conexão com a internet. Verifique seu sinal e tente novamente."
+            else -> {
+                if (e.message?.contains("CONFIGURATION_NOT_FOUND", ignoreCase = true) == true) {
+                    "Falha na autenticação: E-mail ou senha incorretos."
+                } else {
+                    "Ocorreu um erro inesperado. Tente novamente em instantes."
                 }
             }
+        }
+        Timber.e(e, "❌ Erro no login: ${e.message}")
+        _authState.value = AuthState.Error(friendlyMessage)
+        return Result.failure(e)
+    }
 
         @Suppress("TooGenericExceptionCaught")
         suspend fun register(

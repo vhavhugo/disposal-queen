@@ -154,90 +154,23 @@ private fun dashboardContent(
     onToggleConnection: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val derivedStatus = when {
-        connectionStatus != MqttConnectionStatus.CONNECTED -> WeightStatus.OFFLINE
-        sensorData != null -> if (sensorData.isVibrating) WeightStatus.UNSTABLE else WeightStatus.STABLE
-        weightState != null -> weightState.status
-        else -> WeightStatus.OFFLINE
-    }
+    val currentWeight = weightState?.netWeight ?: sensorData?.weight ?: 0.0
+    var showPriceDialog by remember { mutableStateOf(false) }
+    var showTaraMenu by remember { mutableStateOf(false) }
+    var manualTara by remember { mutableStateOf(5.0) }
 
     Column(
-        modifier =
-            modifier
-                .fillMaxSize()
-                .padding(SPACING_16.dp)
-                .verticalScroll(rememberScrollState()),
+        modifier = modifier
+            .fillMaxSize()
+            .padding(SPACING_16.dp)
+            .verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(SPACING_16.dp),
     ) {
-        statusCard(
-            status = derivedStatus,
-            modifier = Modifier.pointerInput(Unit) {
-                detectTapGestures { onToggleConnection() }
-            }
-        )
+        statusSection(connectionStatus, sensorData, weightState, onToggleConnection)
 
-        var showPriceDialog by remember { mutableStateOf(false) }
-        var showTaraMenu by remember { mutableStateOf(false) }
-        var manualTara by remember { mutableStateOf(5.0) } // Inicia com 5 kg
+        weightSection(weightState, sensorData, manualTara) { showTaraMenu = true }
 
-        val currentWeight = weightState?.netWeight ?: sensorData?.weight ?: 0.0
-        val totalCharge = currentWeight * PRICE_PER_KG
-
-        // --- SEÇÃO DE PESAGEM ---
-        Text(
-            text = "MÉTRICAS DE PESAGEM",
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.outline,
-            fontWeight = FontWeight.Bold
-        )
-
-        Row(horizontalArrangement = Arrangement.spacedBy(SPACING_12.dp)) {
-            metricCard(
-                title = "Peso Bruto",
-                value = String.format(Locale.getDefault(), "%.2f", weightState?.grossWeight ?: sensorData?.weight ?: 0.0),
-                unit = "kg",
-                icon = Icons.Default.Scale,
-                containerColor = DQTeal,
-                contentColor = Color.White,
-                modifier = Modifier.weight(1f),
-            )
-            
-            Box(modifier = Modifier.weight(1f)) {
-                metricCard(
-                    title = "Tara",
-                    value = String.format(Locale.getDefault(), "%.2f", manualTara),
-                    unit = "kg",
-                    icon = Icons.Default.Timer,
-                    modifier = Modifier.pointerInput(Unit) {
-                        detectTapGestures { showTaraMenu = true }
-                    }
-                )
-
-                DropdownMenu(
-                    expanded = showTaraMenu,
-                    onDismissRequest = { showTaraMenu = false }
-                ) {
-                    listOf(5, 10, 15).forEach { weight ->
-                        DropdownMenuItem(
-                            text = { Text("$weight kg") },
-                            onClick = {
-                                manualTara = weight.toDouble()
-                                showTaraMenu = false
-                            }
-                        )
-                    }
-                }
-            }
-        }
-
-        metricCard(
-            title = "PESO LÍQUIDO ATUAL",
-            value = String.format(Locale.getDefault(), "%.2f", (weightState?.netWeight ?: sensorData?.weight ?: 0.0) - manualTara),
-            unit = "kg",
-            icon = Icons.Default.Info,
-            containerColor = MaterialTheme.colorScheme.secondaryContainer,
-            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-        )
+        liquidWeightCard(weightState, sensorData, manualTara)
 
         Divider(
             modifier = Modifier.padding(vertical = SPACING_8.dp),
@@ -245,57 +178,166 @@ private fun dashboardContent(
             color = MaterialTheme.colorScheme.outlineVariant
         )
 
-        // --- SEÇÃO DE TELEMETRIA OPERACIONAL ---
-        Text(
-            text = "TELEMETRIA OPERACIONAL",
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.outline,
-            fontWeight = FontWeight.Bold
-        )
-
-        sensorMetrics(sensorData)
+        telemetrySection(sensorData)
 
         Spacer(modifier = Modifier.height(SPACING_8.dp))
 
-        // Botão Zerar Balança (Com cálculo de preço)
-        cartelButton(
-            text = "Zerar Balança",
-            onClick = { if (currentWeight > 0) showPriceDialog = true else onZero() },
-            isLoading = isLoading,
-            enabled = connectionStatus == MqttConnectionStatus.CONNECTED,
-            containerColor = DQTeal,
-            modifier = Modifier.fillMaxWidth()
-        )
+        actionSection(currentWeight, isLoading, connectionStatus, onZero) { showPriceDialog = true }
 
-        // Dialog de Preço/Cobrança
         if (showPriceDialog) {
-            AlertDialog(
-                onDismissRequest = { showPriceDialog = false },
-                title = { Text("Resumo da Cobrança") },
-                text = {
-                    Text(
-                        "Peso atual: ${String.format(Locale.getDefault(), "%.2f", currentWeight)} kg\n" +
-                                "Valor a ser cobrado: R$ ${String.format(Locale.getDefault(), "%.2f", totalCharge)}"
-                    )
-                },
-                confirmButton = {
-                    TextButton(onClick = {
-                        onZero()
-                        showPriceDialog = false
-                    }) {
-                        Text("CONFIRMAR E ZERAR", color = DQTeal, fontWeight = FontWeight.Bold)
-                    }
-                },
-                dismissButton = {
-                    TextButton(onClick = { showPriceDialog = false }) {
-                        Text("CANCELAR")
-                    }
-                }
-            )
+            priceCalculationDialog(currentWeight, onZero) { showPriceDialog = false }
         }
 
-        error?.let {
-            errorMessageCard(it)
+        taraSelectionMenu(showTaraMenu, onDismiss = { showTaraMenu = false }) { weight ->
+            manualTara = weight.toDouble()
+            showTaraMenu = false
+        }
+
+        error?.let { errorMessageCard(it) }
+    }
+}
+
+@Composable
+private fun statusSection(
+    connectionStatus: MqttConnectionStatus,
+    sensorData: SensorData?,
+    weightState: WeightReading?,
+    onToggleConnection: () -> Unit
+) {
+    val derivedStatus = when {
+        connectionStatus != MqttConnectionStatus.CONNECTED -> WeightStatus.OFFLINE
+        sensorData != null -> if (sensorData.isVibrating) WeightStatus.UNSTABLE else WeightStatus.STABLE
+        weightState != null -> weightState.status
+        else -> WeightStatus.OFFLINE
+    }
+
+    statusCard(
+        status = derivedStatus,
+        modifier = Modifier.pointerInput(Unit) {
+            detectTapGestures { onToggleConnection() }
+        }
+    )
+}
+
+@Composable
+private fun weightSection(
+    weightState: WeightReading?,
+    sensorData: SensorData?,
+    manualTara: Double,
+    onTaraClick: () -> Unit
+) {
+    Text(
+        text = "MÉTRICAS DE PESAGEM",
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.outline,
+        fontWeight = FontWeight.Bold
+    )
+
+    Row(horizontalArrangement = Arrangement.spacedBy(SPACING_12.dp)) {
+        metricCard(
+            title = "Peso Bruto",
+            value = String.format(Locale.getDefault(), "%.2f", weightState?.grossWeight ?: sensorData?.weight ?: 0.0),
+            unit = "kg",
+            icon = Icons.Default.Scale,
+            containerColor = DQTeal,
+            contentColor = Color.White,
+            modifier = Modifier.weight(1f),
+        )
+
+        metricCard(
+            title = "Tara",
+            value = String.format(Locale.getDefault(), "%.2f", manualTara),
+            unit = "kg",
+            icon = Icons.Default.Timer,
+            modifier = Modifier
+                .weight(1f)
+                .pointerInput(Unit) {
+                    detectTapGestures { onTaraClick() }
+                }
+        )
+    }
+}
+
+@Composable
+private fun liquidWeightCard(weightState: WeightReading?, sensorData: SensorData?, manualTara: Double) {
+    metricCard(
+        title = "PESO LÍQUIDO ATUAL",
+        value = String.format(Locale.getDefault(), "%.2f", (weightState?.netWeight ?: sensorData?.weight ?: 0.0) - manualTara),
+        unit = "kg",
+        icon = Icons.Default.Info,
+        containerColor = MaterialTheme.colorScheme.secondaryContainer,
+        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+    )
+}
+
+@Composable
+private fun telemetrySection(sensorData: SensorData?) {
+    Text(
+        text = "TELEMETRIA OPERACIONAL",
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.outline,
+        fontWeight = FontWeight.Bold
+    )
+    sensorMetrics(sensorData)
+}
+
+@Composable
+private fun actionSection(
+    currentWeight: Double,
+    isLoading: Boolean,
+    connectionStatus: MqttConnectionStatus,
+    onZero: () -> Unit,
+    onShowDialog: () -> Unit
+) {
+    cartelButton(
+        text = "Zerar Balança",
+        onClick = { if (currentWeight > 0) onShowDialog() else onZero() },
+        isLoading = isLoading,
+        enabled = connectionStatus == MqttConnectionStatus.CONNECTED,
+        containerColor = DQTeal,
+        modifier = Modifier.fillMaxWidth()
+    )
+}
+
+@Composable
+private fun priceCalculationDialog(currentWeight: Double, onZero: () -> Unit, onDismiss: () -> Unit) {
+    val totalCharge = currentWeight * PRICE_PER_KG
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Resumo da Cobrança") },
+        text = {
+            Text(
+                "Peso atual: ${String.format(Locale.getDefault(), "%.2f", currentWeight)} kg\n" +
+                        "Valor a ser cobrado: R$ ${String.format(Locale.getDefault(), "%.2f", totalCharge)}"
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                onZero()
+                onDismiss()
+            }) {
+                Text("CONFIRMAR E ZERAR", color = DQTeal, fontWeight = FontWeight.Bold)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("CANCELAR")
+            }
+        }
+    )
+}
+
+@Composable
+private fun taraSelectionMenu(expanded: Boolean, onDismiss: () -> Unit, onSelect: (Int) -> Unit) {
+    DropdownMenu(
+        expanded = expanded,
+        onDismissRequest = onDismiss
+    ) {
+        listOf(5, 10, 15).forEach { weight ->
+            DropdownMenuItem(
+                text = { Text("$weight kg") },
+                onClick = { onSelect(weight) }
+            )
         }
     }
 }
