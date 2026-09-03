@@ -1,6 +1,9 @@
 # MicroPython HX711 driver
+# noinspection PyUnresolvedReferences,PyPackageRequirements
 from machine import Pin
+# noinspection PyUnresolvedReferences,PyPackageRequirements
 import time
+
 
 class HX711:
     def __init__(self, d_out, pd_sck, gain=128):
@@ -32,10 +35,10 @@ class HX711:
         return data
 
     def read_average(self, times=3):
-        sum = 0
-        for i in range(times):
-            sum += self.read()
-        return sum / times
+        total_sum = 0
+        for _ in range(times):
+            total_sum += self.read()
+        return total_sum / times
 
     def get_value(self, times=3):
         return self.read_average(times) - self.OFFSET
