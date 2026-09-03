@@ -10,6 +10,10 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
+<<<<<<< HEAD
+=======
+        maven { url = uri("https://repo.eclipse.org/content/repositories/paho-releases/") }
+>>>>>>> func2
     }
 }
 

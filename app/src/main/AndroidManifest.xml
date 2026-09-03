@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+<<<<<<< HEAD
     <application
         android:name=".CartelApp"
         android:allowBackup="true"
@@ -8,6 +9,19 @@
         android:label="@string/app_name"
         android:roundIcon="@drawable/ic_launcher"
         android:supportsRtl="true"
+=======
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
+    <application
+        android:name=".CartelApp"
+        android:allowBackup="true"
+        android:icon="@mipmap/icone"
+        android:label="@string/app_name"
+        android:roundIcon="@mipmap/icone_round"
+        android:supportsRtl="true"
+        android:usesCleartextTraffic="true"
+>>>>>>> func2
         android:theme="@style/Theme.DisposalQueen">
         <activity
             android:name=".presentation.MainActivity"

@@ -5,4 +5,11 @@ plugins {
     alias(libs.plugins.compose.compiler) apply false
     alias(libs.plugins.hilt.android) apply false
     alias(libs.plugins.ksp) apply false
+<<<<<<< HEAD
+=======
+    alias(libs.plugins.detekt) apply false
+    alias(libs.plugins.ktlint) apply false
+    alias(libs.plugins.sonarqube) apply false
+    alias(libs.plugins.google.services) apply false
+>>>>>>> func2
 }
