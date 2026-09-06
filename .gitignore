@@ -1,4 +1,4 @@
-<<<<<<< HEAD
+
 # Gradle files
 .gradle/
 build/
@@ -38,7 +38,7 @@ google-services.json
 .DS_Store
 cmake-build-*/
 .navigation/
-=======
+
 *.iml
 .gradle
 .idea/
@@ -57,4 +57,4 @@ cmake-build-*/
 *.jks
 *.keystore
 google-services.json
->>>>>>> func2
+

@@ -2,6 +2,7 @@ package com.disposal.cartel.data.local.preferences
 
 import android.content.Context
 import android.content.SharedPreferences
+import androidx.core.content.edit
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -25,7 +26,7 @@ class PreferencesManager @Inject constructor(
     )
 
     fun saveAuthToken(token: String) {
-        sharedPreferences.edit().putString(KEY_AUTH_TOKEN, token).apply()
+        sharedPreferences.edit { putString(KEY_AUTH_TOKEN, token) }
     }
 
     fun getAuthToken(): String? {
@@ -33,7 +34,7 @@ class PreferencesManager @Inject constructor(
     }
 
     fun saveUserRole(role: String) {
-        sharedPreferences.edit().putString(KEY_USER_ROLE, role).apply()
+        sharedPreferences.edit { putString(KEY_USER_ROLE, role) }
     }
 
     fun getUserRole(): String? {
@@ -41,10 +42,10 @@ class PreferencesManager @Inject constructor(
     }
 
     fun clearAuthData() {
-        sharedPreferences.edit()
-            .remove(KEY_AUTH_TOKEN)
-            .remove(KEY_USER_ROLE)
-            .apply()
+        sharedPreferences.edit {
+            remove(KEY_AUTH_TOKEN)
+            remove(KEY_USER_ROLE)
+        }
     }
 
     companion object {

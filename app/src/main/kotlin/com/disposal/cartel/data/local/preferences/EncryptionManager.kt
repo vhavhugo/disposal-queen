@@ -2,6 +2,7 @@ package com.disposal.cartel.data.local.preferences
 
 import android.content.Context
 import android.content.SharedPreferences
+import androidx.core.content.edit
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -29,7 +30,7 @@ class EncryptionManager @Inject constructor(
     )
 
     fun encryptString(key: String, value: String) {
-        encryptedSharedPreferences.edit().putString(key, value).apply()
+        encryptedSharedPreferences.edit { putString(key, value) }
     }
 
     fun decryptString(key: String, defaultValue: String = ""): String {
@@ -45,7 +46,7 @@ class EncryptionManager @Inject constructor(
     }
 
     fun clearAll() {
-        encryptedSharedPreferences.edit().clear().apply()
+        encryptedSharedPreferences.edit { clear() }
     }
 
     companion object {
