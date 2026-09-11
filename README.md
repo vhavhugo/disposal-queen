@@ -6,28 +6,20 @@ O **Disposal Queen** é uma solução avançada de IoT (Internet of Things) proj
 
 ## 📌 Contexto Acadêmico e Pesquisa (ABNT NBR 14724)
 
-### 🏷️ TÍTULO PROVISÓRIO
-**PESAGEM DINÂMICA DE RESÍDUOS NO PONTO DE COLETA: SISTEMA IIoT PARA TARIFAÇÃO PAY-AS-YOU-THROW E INCENTIVO À ECONOMIA CIRCULAR**
+### 🏷️ TÍTULO
+**PESAGEM DINÂMICA DE RESÍDUOS NO PONTO DE COLETA: SISTEMA IOT PARA TARIFAÇÃO JUSTA E INCENTIVO À ECONOMIA CIRCULAR**
 
 ### ❓ PROBLEMA DE PESQUISA
-Como projetar, implementar e validar um sistema de medição embasado em células de carga e sensores de condicionamento de sinal, integrado a uma arquitetura IIoT (ESP32-S3 / MQTT / Android), capaz de estimar a massa de resíduos sólidos em tempo real, com incerteza de medição controlada e transmissão sem delay, viabilizando o modelo de tarifação Pay-As-You-Throw (PAYT) na plataforma Disposal Queen, em conformidade com as exigências da Indústria 5.0 vigentes no cenário canadense e antecipando essa transição para o mercado brasileiro?
+Como desenvolver um sistema de medição baseado em protótipo de célula de carga, integrado a uma arquitetura IoT, com incerteza controlada e disponível para faturamento imediato no ponto de coleta, transformando o serviço da Disposal Queen em um modelo pay-as-you-throw (pague conforme descarta) com baixo custo operacional, tendo o Canadá como referência de sustentabilidade da Indústria 5.0 para o Brasil?
 
 ### 🎯 OBJETIVO GERAL
-Projetar, implementar e validar um protótipo funcional de um nó inteligente (Smart Node) baseado em microcontrolador ESP32-S3 e células de carga para contentores de resíduos sólidos, integrado via protocolo MQTT a uma aplicação móvel Android (Disposal Queen), viabilizando a estimativa e o registro da massa de descartes em tempo real para tarifação imediata (Pay-As-You-Throw), eliminando a necessidade de balanças industriais de plataforma.
+Projetar, implementar e validar um protótipo funcional de um Smart Node para contentores de resíduos, utilizando um protótipo de célula de carga gerido por um sistema embarcado. O sistema deve prover o peso estimado em tempo real para cobrança imediata via aplicativo móvel nativo, mitigando os altos custos das balanças convencionais embarcadas e impulsionando a Economia Circular no mercado nacional, guiado pela realidade operacional canadense e a preceitos da Indústria 5.0.
 
 ### 📋 OBJETIVOS ESPECÍFICOS
-1. **Desenvolver o Hardware e Firmware do Smart Node (IIoT):**
-   - Configurar o microcontrolador ESP32-S3 e integrar o módulo HX711 a duas células de carga de 50 kg para aquisição dos sinais de massa.
-   - Acoplar o sensor de vibração SW-420 para filtragem mecânica do ruído de movimento durante o descarte e o módulo MAX6675 para monitoramento térmico e compensação ambiental.
-2. **Implementar a Arquitetura de Comunicação e Mensageria:**
-   - Desenvolver a lógica de comunicação em firmware para empacotamento das leituras em formato JSON e publicação contínua via protocolo MQTT.
-   - Configurar a camada de *subscribe* e comunicação assíncrona na aplicação nativa Android em Kotlin (Disposal Queen) para recepção dos dados do broker sem delay de interface.
-3. **Integrar o Fluxo de Dados com a Aplicação Móvel e Banco Local:**
-   - Ajustar o modelo de dados de domínio do aplicativo e persistir os registros de medição de forma segura utilizando o banco de dados local Room e criptografia.
-   - Atualizar em tempo real as métricas de peso e estado da conexão no painel principal (DashboardScreen) construído em Jetpack Compose.
-4. **Validar a Precisão e Avaliar a Viabilidade Operacional (PAYT):**
-   - Submeter o protótipo a ensaios estáticos e dinâmicos de pesagem para quantificar a incerteza de medição e validar o bloqueio de leitura em cenários de alta vibração mecânica.
-   - Analisar a aplicabilidade do sistema sob a ótica da Indústria 5.0 e da Economia Circular, tomando a maturidade regulatória do Canadá como estudo de caso de benchmark e projetando a viabilidade de implementação no cenário futuro do saneamento básico brasileiro.
+1. **Projetar o hardware embarcado IoT integrando células de carga dimensionadas para a aquisição exata da deformação mecânica (massa de resíduos).**
+2. **Desenvolver o software do sistema embarcado para o condicionamento dos dados físicos e transmissão em rede.**
+3. **Implementar um aplicativo móvel nativo em linguagem Kotlin (Disposal Queen) para a interface do usuário, contemplando fluxo de navegação (NavGraph), painel em tempo real (Dashboard) e histórico de coletas (History).**
+4. **Validar o ecossistema IoT em testes de bancada e campo simulado, mensurando a precisão metrológica, a latência de comunicação (target < 1s) e a conformidade do aplicativo com a ISO/IEC 25010 (Qualidade de Sistemas e Produtos de Software).**
 
 ---
 
