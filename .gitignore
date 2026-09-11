@@ -38,6 +38,10 @@ google-services.json
 .DS_Store
 cmake-build-*/
 .navigation/
+*.agents
+*.claude
+*.github
+
 
 *.iml
 .gradle
@@ -58,3 +62,6 @@ cmake-build-*/
 *.keystore
 google-services.json
 
+# Python
+venv
+update_versions.py
