@@ -12,10 +12,14 @@ local.properties
 # Android Studio generated files and folders
 captures/
 .externalNativeBuild/
+.agents/
+.claude/
+.kotlin/errors
 .cxx/
 *.aab
 *.apk
 output-metadata.json
+__pycache__
 
 # IntelliJ
 *.iml
