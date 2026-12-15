@@ -165,12 +165,25 @@ class MqttClientImpl @Inject constructor() : MqttClient {
     @Suppress("TooGenericExceptionCaught")
     private fun parseSensorJson(json: String): SensorData {
         val obj = JSONObject(json)
+        val temperature = obj.finiteDoubleOrNull("temperature")
+        val current = obj.finiteDoubleOrNull("current")
         return SensorData(
-            weight = obj.optDouble("weight", 0.0),
-            temperature = obj.optDouble("temperature", 0.0),
-            current = obj.optDouble("current", 0.0),
+            weight = obj.finiteDoubleOrNull("weight"),
+            temperature = temperature,
+            current = current,
             isVibrating = obj.optBoolean("isVibrating", false),
-            timestamp = System.currentTimeMillis()
+            timestamp = System.currentTimeMillis(),
+            temperatureError = obj.errorOrNull("temperatureError", temperature, "Leitura de temperatura indisponível"),
+            currentError = obj.errorOrNull("currentError", current, "Leitura de corrente indisponível"),
         )
+    }
+
+    private fun JSONObject.finiteDoubleOrNull(name: String): Double? =
+        if (isNull(name)) null else optDouble(name).takeIf { it.isFinite() }
+
+    private fun JSONObject.errorOrNull(name: String, value: Double?, fallback: String): String? = when {
+        !isNull(name) -> optString(name)
+        value == null -> fallback
+        else -> null
     }
 }

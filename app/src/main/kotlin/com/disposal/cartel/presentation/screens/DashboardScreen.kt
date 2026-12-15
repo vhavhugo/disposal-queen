@@ -40,6 +40,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -63,6 +64,7 @@ import com.disposal.cartel.presentation.theme.disposalQueenTheme
 import com.disposal.cartel.presentation.viewmodel.DashboardViewModel
 
 import java.util.Locale
+import kotlin.math.abs
 
 private const val PRICE_PER_KG = 2.50 // Exemplo: R$ 2,50 por kg
 private const val SPACING_8 = 8
@@ -154,10 +156,15 @@ private fun dashboardContent(
     onToggleConnection: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val currentWeight = weightState?.netWeight ?: sensorData?.weight ?: 0.0
+    val currentWeight = weightState?.netWeight ?: sensorData?.weight
     var showPriceDialog by remember { mutableStateOf(false) }
     var showTaraMenu by remember { mutableStateOf(false) }
     var manualTara by remember { mutableStateOf(5.0) }
+    val canZero = connectionStatus == MqttConnectionStatus.CONNECTED && currentWeight != null
+
+    LaunchedEffect(canZero) {
+        if (!canZero) showPriceDialog = false
+    }
 
     Column(
         modifier = modifier
@@ -182,9 +189,9 @@ private fun dashboardContent(
 
         Spacer(modifier = Modifier.height(SPACING_8.dp))
 
-        actionSection(currentWeight, isLoading, connectionStatus, onZero) { showPriceDialog = true }
+        actionSection(currentWeight, isLoading, canZero, onZero) { showPriceDialog = true }
 
-        if (showPriceDialog) {
+        if (showPriceDialog && currentWeight != null) {
             priceCalculationDialog(currentWeight, onZero) { showPriceDialog = false }
         }
 
@@ -236,7 +243,9 @@ private fun weightSection(
     Row(horizontalArrangement = Arrangement.spacedBy(SPACING_12.dp)) {
         metricCard(
             title = "Peso Bruto",
-            value = String.format(Locale.getDefault(), "%.2f", weightState?.grossWeight ?: sensorData?.weight ?: 0.0),
+            value = (weightState?.grossWeight ?: sensorData?.weight)?.let {
+                String.format(Locale.getDefault(), "%.2f", it)
+            } ?: "--",
             unit = "kg",
             icon = Icons.Default.Scale,
             containerColor = DQTeal,
@@ -262,7 +271,9 @@ private fun weightSection(
 private fun liquidWeightCard(weightState: WeightReading?, sensorData: SensorData?, manualTara: Double) {
     metricCard(
         title = "PESO LÍQUIDO ATUAL",
-        value = String.format(Locale.getDefault(), "%.2f", (weightState?.netWeight ?: sensorData?.weight ?: 0.0) - manualTara),
+        value = (weightState?.netWeight ?: sensorData?.weight)?.let {
+            String.format(Locale.getDefault(), "%.2f", it - manualTara)
+        } ?: "--",
         unit = "kg",
         icon = Icons.Default.Info,
         containerColor = MaterialTheme.colorScheme.secondaryContainer,
@@ -283,17 +294,17 @@ private fun telemetrySection(sensorData: SensorData?) {
 
 @Composable
 private fun actionSection(
-    currentWeight: Double,
+    currentWeight: Double?,
     isLoading: Boolean,
-    connectionStatus: MqttConnectionStatus,
+    canZero: Boolean,
     onZero: () -> Unit,
     onShowDialog: () -> Unit
 ) {
     cartelButton(
         text = "Zerar Balança",
-        onClick = { if (currentWeight > 0) onShowDialog() else onZero() },
+        onClick = { if ((currentWeight ?: 0.0) > 0) onShowDialog() else onZero() },
         isLoading = isLoading,
-        enabled = connectionStatus == MqttConnectionStatus.CONNECTED,
+        enabled = canZero,
         containerColor = DQTeal,
         modifier = Modifier.fillMaxWidth()
     )
@@ -353,7 +364,7 @@ private fun sensorMetrics(sensorData: SensorData?) {
         Row(horizontalArrangement = Arrangement.spacedBy(SPACING_12.dp)) {
             metricCard(
                 title = "Temperatura",
-                value = String.format(Locale.getDefault(), "%.1f", sensorData?.temperature ?: 0.0),
+                value = sensorData?.temperature?.let { String.format(Locale.getDefault(), "%.1f", it) } ?: "--",
                 unit = "°C",
                 icon = Icons.Default.Thermostat,
                 containerColor = MaterialTheme.colorScheme.tertiaryContainer,
@@ -362,24 +373,42 @@ private fun sensorMetrics(sensorData: SensorData?) {
             )
             metricCard(
                 title = "Corrente",
-                value = String.format(Locale.getDefault(), "%.2f", sensorData?.current ?: 0.0),
+                value = sensorData?.current?.let { String.format(Locale.getDefault(), "%.2f", it) } ?: "--",
                 unit = "A",
                 icon = Icons.Default.ElectricBolt,
-                containerColor = if ((sensorData?.current ?: 0.0) > 25.0)
+                containerColor = if (abs(sensorData?.current ?: 0.0) > 25.0)
                     MaterialTheme.colorScheme.errorContainer
                 else
                     MaterialTheme.colorScheme.primaryContainer,
-                contentColor = if ((sensorData?.current ?: 0.0) > 25.0)
+                contentColor = if (abs(sensorData?.current ?: 0.0) > 25.0)
                     MaterialTheme.colorScheme.onErrorContainer
                 else
                     MaterialTheme.colorScheme.onPrimaryContainer,
                 modifier = Modifier.weight(1f),
             )
         }
+        if (sensorData?.temperature == null) {
+            Text(
+                sensorData?.temperatureError ?: "Temperatura indisponível",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+            )
+        }
+        if (sensorData?.current == null) {
+            Text(
+                sensorData?.currentError ?: "Corrente indisponível",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+            )
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(SPACING_12.dp)) {
             metricCard(
                 title = "Vibração",
-                value = if (sensorData?.isVibrating == true) "ALTA" else "BAIXA",
+                value = when (sensorData?.isVibrating) {
+                    true -> "ALTA"
+                    false -> "BAIXA"
+                    null -> "--"
+                },
                 unit = "",
                 icon = Icons.Default.Vibration,
                 containerColor = if (sensorData?.isVibrating == true)

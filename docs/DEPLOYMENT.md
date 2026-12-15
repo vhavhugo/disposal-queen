@@ -20,7 +20,7 @@
 2. Utilize o comando `mpremote` ou a IDE **Thonny** para transferir os arquivos.
 
 ### Transferência dos Drivers
-Certifique-se de que os drivers `hx711.py` e `umax6675.py` estão na raiz do dispositivo.
+Certifique-se de que os drivers `hx711.py`, `max6675.py` e `acs712.py` estão na raiz do dispositivo.
 
 ### Configuração MQTT
 Altere as variáveis `SSID`, `PASSWORD` e `MQTT_SERVER` no script principal de antes de realizar o upload para a placa.

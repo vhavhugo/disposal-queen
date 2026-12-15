@@ -126,7 +126,7 @@ Esta seção detalha a pinagem e as conexões físicas entre o **ESP32-S3** e os
        |                                                 |
 [IO18] |<------- DO   (SW-420 - Sinal Digital)           |
        |                                                 |
-[IO34] |<------- OUT  (ACS712) *** VIA DIVISOR TENSÃO ***|
+[IO 1] |<------- OUT  (ACS712) *** VIA DIVISOR TENSÃO ***|
 =================================================================
 ```
 
@@ -154,13 +154,15 @@ Utiliza interface SPI para comunicação digital:
 Sensor de saída digital binária:
 - Conecte a saída **DO** ao GPIO 18.
 - **Dica:** Utilize o potenciômetro on-board para ajustar o threshold de sensibilidade.
+- O firmware conta os pulsos do sensor: nível alto ou dois ou mais pulsos entre leituras indicam vibração (`VIBRATION_MIN_PULSES` em `main.py`). Durante a vibração, o peso não é enviado.
 
 #### 5. Sensor de Corrente (ACS712) - Alerta de Segurança
 > [!CAUTION]
 > **O ACS712 opera com 5V**, mas sua saída analógica pode queimar o ESP32-S3 (limite de 3.3V).
 - Alimente o sensor com **5V**.
-- Utilize obrigatoriamente um **divisor de tensão** (ex: 2kΩ e 3.3kΩ) entre o pino **OUT** do sensor e o **GND**.
-- Conecte o ponto central do divisor ao **GPIO 34**.
+- Utilize obrigatoriamente um **divisor de tensão**: **10 kΩ** entre o pino **OUT** e o ponto central, e **15 kΩ** entre o ponto central e o **GND** (máximo de 3,0 V no pino).
+- Conecte o ponto central do divisor ao **GPIO 1** (ADC1). No ESP32-S3, o GPIO 34 não tem ADC; use um pino entre GPIO 1 e GPIO 10.
+- O firmware considera o modelo de **30 A** (66 mV/A) e mede o zero ao ligar: energize o ESP32 com a carga monitorada **sem corrente**. Se o modelo, o pino ou os resistores mudarem, ajuste as constantes em `main.py`.
 
 ---
 
@@ -177,7 +179,8 @@ mpremote mip install umqtt.simple
 
 # Transferência dos drivers de hardware para a raiz do ESP32 (:)
 mpremote cp hx711.py :
-mpremote cp umax6675.py :
+mpremote cp max6675.py :
+mpremote cp acs712.py :
 ```
 
 ### 2. Gerenciamento via Interface Gráfica (Opcional)
@@ -187,70 +190,10 @@ Para desenvolvedores que preferem uma interface visual ao terminal, recomenda-se
 
 ## 💻 Implementação do Firmware (ESP32-S3)
 
-Abaixo, encontra-se a implementação em MicroPython para o Smart Node, responsável pela coleta e publicação dos dados via broker MQTT.
-
-```python
-import network
-import time
-import json
-from umqtt.simple import MQTTClient
-from machine import Pin, SPI, ADC
-from hx711 import HX711
-import umax6675
-
-# --- Configurações de Rede e Broker ---
-SSID = "SUA_REDE_WIFI"
-PASSWORD = "SUA_SENHA"
-MQTT_SERVER = "IP_DO_BROKER"
-CLIENT_ID = "esp32s3_smartnode"
-TOPIC = b"cartel/smartnode/data"
-
-# --- Inicialização de Hardware ---
-scale = HX711(d_out=4, pd_sck=5)
-scale.set_scale(420.5)
-
-spi = SPI(1, baudrate=1000000, polarity=0, phase=0, sck=Pin(14), miso=Pin(12))
-cs = Pin(15, Pin.OUT)
-thermocouple = umax6675.MAX6675(spi, cs)
-
-vibration_sensor = Pin(18, Pin.IN)
-adc = ADC(Pin(34))
-
-def connect_wifi():
-    wlan = network.WLAN(network.STA_IF)
-    wlan.active(True)
-    wlan.connect(SSID, PASSWORD)
-    while not wlan.isconnected():
-        time.sleep(0.5)
-
-def main():
-    connect_wifi()
-    client = MQTTClient(CLIENT_ID, MQTT_SERVER)
-    client.connect()
-    
-    while True:
-        try:
-            # Coleta de métricas
-            weight = scale.read_average(times=5)
-            temp = thermocouple.read()
-            vibration = vibration_sensor.value()
-            
-            # Publicação apenas em estado de estabilidade (baixa vibração)
-            if vibration == 0:
-                payload = {
-                    "weight": weight,
-                    "temperature": temp,
-                    "isVibrating": False
-                }
-                client.publish(TOPIC, json.dumps(payload).encode())
-        except Exception as e:
-            time.sleep(3)
-            main()
-        time.sleep(1)
-
-if __name__ == "__main__":
-    main()
-```
+O firmware está em [`main.py`](main.py), com os drivers [`hx711.py`](hx711.py),
+[`max6675.py`](max6675.py) e [`acs712.py`](acs712.py). Temperatura, corrente e
+vibração são leituras reais dos sensores auxiliares; falhas são exibidas no app
+como leitura indisponível. Veja o formato dos dados em [Integração MQTT](docs/MQTT_INTEGRATION.md).
 
 ---
 
@@ -260,6 +203,8 @@ Para iniciar o Smart Node e começar a enviar dados para o aplicativo, utilize o
 
 ```bash
 # Executa o código MicroPython diretamente no ESP32-S3
+python3 -m mpremote cp max6675.py :max6675.py
+python3 -m mpremote cp acs712.py :acs712.py
 python3 -m mpremote run main.py
 ```
 

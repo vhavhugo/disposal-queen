@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import javax.inject.Inject
 
 @HiltViewModel
@@ -92,12 +93,24 @@ class DashboardViewModel @Inject constructor(
                     _sensorData.value = data
                 }
         }
+        viewModelScope.launch {
+            while (true) {
+                delay(1_000)
+                val data = _sensorData.value
+                if (data != null && System.currentTimeMillis() - data.timestamp >= 5_000) {
+                    _sensorData.compareAndSet(data, null)
+                }
+            }
+        }
     }
 
     private fun observeConnectionStatus() {
         viewModelScope.launch {
             getConnectionStatusUseCase().collect { status ->
                 _connectionStatus.value = status
+                if (status != MqttConnectionStatus.CONNECTED) {
+                    _sensorData.value = null
+                }
             }
         }
     }
