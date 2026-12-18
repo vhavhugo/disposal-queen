@@ -30,7 +30,7 @@ O MAX6675 transmite a temperatura do termopar em °C. Se a leitura falhar,
 aberto não garante a detecção de todos os defeitos de alimentação ou fiação SPI.
 O sensor é auxiliar; não há compensação térmica ou limites de alerta implementados.
 
-O ACS712 (modelo de 30 A, saída no GPIO 1 via divisor 10 kΩ/15 kΩ) transmite a
+O ACS712 (modelo de 30 A, saída no GPIO 1 via divisor de dois resistores de 10 kΩ) transmite a
 corrente contínua em ampères. O zero é medido ao ligar o ESP32, que deve ser
 energizado com a carga sem corrente. Valor negativo indica corrente no sentido
 inverso. Se o zero estiver fora de 2,0–3,0 V ou a leitura exceder a faixa do

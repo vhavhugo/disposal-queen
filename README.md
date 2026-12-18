@@ -160,7 +160,7 @@ Sensor de saída digital binária:
 > [!CAUTION]
 > **O ACS712 opera com 5V**, mas sua saída analógica pode queimar o ESP32-S3 (limite de 3.3V).
 - Alimente o sensor com **5V**.
-- Utilize obrigatoriamente um **divisor de tensão**: **10 kΩ** entre o pino **OUT** e o ponto central, e **15 kΩ** entre o ponto central e o **GND** (máximo de 3,0 V no pino).
+- Utilize obrigatoriamente um **divisor de tensão** com dois resistores de **10 kΩ** (marrom-preto-laranja): um entre o pino **OUT** e o ponto central, e outro entre o ponto central e o **GND** (máximo de 2,5 V no pino). Não use resistores de 10 Ω, que sobrecarregam a saída do sensor.
 - Conecte o ponto central do divisor ao **GPIO 1** (ADC1). No ESP32-S3, o GPIO 34 não tem ADC; use um pino entre GPIO 1 e GPIO 10.
 - O firmware considera o modelo de **30 A** (66 mV/A) e mede o zero ao ligar: energize o ESP32 com a carga monitorada **sem corrente**. Se o modelo, o pino ou os resistores mudarem, ajuste as constantes em `main.py`.
 

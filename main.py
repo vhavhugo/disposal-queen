@@ -31,7 +31,7 @@ PIN_CURRENT = 1  # ADC1; o GPIO 34 não tem ADC no ESP32-S3
 CALIBRATION_FACTOR = 420.5
 ACS712_SENSITIVITY = 0.066  # V/A, modelo de 30 A
 ACS712_RATED_CURRENT = 30
-CURRENT_DIVIDER_RATIO = 15 / (10 + 15)  # R1 = 10 kΩ (OUT), R2 = 15 kΩ (GND)
+CURRENT_DIVIDER_RATIO = 10 / (10 + 10)  # dois resistores de 10 kΩ: OUT-ponto central e ponto central-GND
 VIBRATION_MIN_PULSES = 2
 
 
